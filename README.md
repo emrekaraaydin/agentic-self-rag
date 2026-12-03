@@ -49,7 +49,10 @@ Evaluated on a pre-registered, zero-overlap **Unseen EU Legal Generalization Ben
 Instead of an unconstrained ReAct tool-calling loop, this system runs a **bounded, auditable 7-node cyclic `StateGraph`** (`src/graph.py`) tailored for regulatory compliance: hybrid retrieval, automatic document-catalog soft filtering, modular `3B` Multi-LoRA routing/splitting/reflection, direct zero-LLM OOD fallback, and whole-answer 8K NLI verification. *(A legacy `transform_query_node` was pruned after node-level ROI audits showed 0 recoveries across 100+ queries.)*
 
 <p align="center">
-  <img src="assets/architecture_7node.png" alt="Self-Reflective Agentic RAG 7-Node LangGraph Architecture" width="100%" />
+  <img src="assets/architecture_7node_flow.gif" alt="Self-Reflective Agentic RAG — Live 7-Node LangGraph Execution" width="100%" />
+</p>
+<p align="center">
+  <em>Animated execution of 4 real blind-evaluation traces across the 7-node LangGraph StateGraph: (1) Cross-Doc Multi-Hop (<code>leg_mh_xdoc03</code>, DSA ↔ Data Act dual-hit), (2) ModernBERT-NLI hallucination catch &amp; self-correction retry (<code>leg_f08</code>), (3) 3B LoRA Reflector &amp; retry-cap safety fallback (<code>leg_mh_xdoc06</code>), and (4) Zero-LLM deterministic OOD cutoff (<code>ood_fb_ood01</code>). Static high-res diagram: <a href="assets/architecture_7node.png">architecture_7node.png</a>.</em>
 </p>
 
 <details>
@@ -148,7 +151,8 @@ Trained locally on Apple Silicon (M2, 16 GB Unified Memory) via `mlx-lm` 4-bit Q
 │   └── datasets/                         # Cleaned SFT train/val splits (router, splitter, reflector, generator)
 ├── docs/reports/                         # Historical v1/v2/v3 development & ablation reports (Turkish)
 ├── scripts/
-│   └── generate_linkedin_visuals.py      # Reproducible generator for architecture_7node.png & blind_legal_50_benchmark.png
+│   ├── generate_linkedin_visuals.py      # Reproducible generator for architecture_7node.png & blind_legal_50_benchmark.png
+│   └── generate_architecture_gif.py      # Reproducible generator for animated 7-node StateGraph flow GIF (4 real traces)
 ├── tests/
 │   ├── test_routing.py                   # 25 offline deterministic unit tests (routing, NLI, catalog, sparse, LoRA client)
 │   ├── test_ui_helpers.py                # 5 offline unit tests (PDF page deduplication & passage bolding)
@@ -286,8 +290,9 @@ python evaluation/scripts/evaluate_batch.py \
   --dataset evaluation/datasets/blind_legal_50.json \
   --output evaluation/results/v4_2_blind_generalization/blind_legal_50_run.json
 
-# Regenerate architecture diagram & benchmark chart from raw JSON
+# Regenerate static diagrams & animated 7-node architecture GIF
 python scripts/generate_linkedin_visuals.py
+python scripts/generate_architecture_gif.py
 ```
 
 ---
