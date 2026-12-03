@@ -10,18 +10,22 @@ from typing import Any, Dict, List, Tuple, Union
 
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from langchain_core.documents import Document
 
 from src.nodes.grade_hallucination_node import _detect_clean_refusal, _evaluate_with_hhem
 
 
 # --- Paths & Semantic Refusal Patterns ---
-ROOT = Path(__file__).resolve().parent
-AGENTIC_PATH = ROOT / "evaluation_results.json"
-NAIVE_PATH = ROOT / "naive_rag_evaluation_results.json"
-RAGAS_AGENTIC_OUT = ROOT / "evaluation_results_ragas_80.json"
-RAGAS_NAIVE_OUT = ROOT / "naive_rag_evaluation_results_ragas_80.json"
-REPORT_OUT = ROOT / "agentic_vs_naive_karsilastirma_raporu.md"
+RESULTS_DIR = ROOT / "evaluation" / "results" / "v1_v2_corpus_100"
+AGENTIC_PATH = RESULTS_DIR / "evaluation_results.json"
+NAIVE_PATH = RESULTS_DIR / "naive_rag_evaluation_results.json"
+RAGAS_AGENTIC_OUT = RESULTS_DIR / "evaluation_results_ragas_80.json"
+RAGAS_NAIVE_OUT = RESULTS_DIR / "naive_rag_evaluation_results_ragas_80.json"
+REPORT_OUT = ROOT / "docs" / "reports" / "agentic_vs_naive_karsilastirma_raporu.md"
 
 REFUSAL_EXTRA_PHRASES = (
     "knowledge base does not contain",

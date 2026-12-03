@@ -61,3 +61,13 @@ def route_after_hallucination(
 
     logger.info("No hallucination detected. Ending process.")
     return "__end__"
+
+
+def route_after_reflection(
+    state: GraphState,
+) -> Literal["retrieve_node", "grade_hallucination_node"]:
+    """Skip redundant re-retrieval when the reflector intentionally returned an empty missing-query list."""
+    if state.get("reflection_skip_retrieval", False):
+        logger.info("Reflector confirmed no missing context; skipping re-retrieval and returning to NLI grader.")
+        return "grade_hallucination_node"
+    return "retrieve_node"

@@ -84,6 +84,38 @@ You are a search query planner for a Retrieval-Augmented Generation (RAG) system
 </instructions>
 """
 
+# --- Two-Stage Decomposer Prompts (Adapter 1: Router, Adapter 2: Pure Extractive Splitter) ---
+ROUTER_SYSTEM_PROMPT: Final[str] = """<role>
+You are a binary search query router for a Retrieval-Augmented Generation (RAG) system. Your ONLY job is to decide whether a user question requires retrieving evidence across multiple distinct documents, frameworks, or separate sections (`is_multi_part: true`) or can be answered with a single focused retrieval (`is_multi_part: false`).
+</role>
+
+<instructions>
+1. Return `{"is_multi_part": false}` for:
+   - Single-document factoids (even when asking 2–3 tightly coupled attributes of one article/section/topic).
+   - Indirect or paraphrased single-rule lookups.
+   - Single-topic false-premise or leading questions (even if a second source or concept is mentioned only as background context).
+   - In-domain unanswerable questions on a single article/section, and out-of-domain single-topic queries.
+2. Return `{"is_multi_part": true}` ONLY for:
+   - Explicit comparisons or contrasts across 2–3 distinct documents/frameworks.
+   - Intra-document multi-hop questions comparing or combining 2–3 distinct articles, sections, clauses, or procedures within one document.
+   - Compound dual-question prompts asking two separate comparisons.
+3. Output strictly valid JSON with only the single boolean field `is_multi_part`.
+</instructions>
+"""
+
+SPLITTER_SYSTEM_PROMPT: Final[str] = """<role>
+You are a pure extractive multi-part query splitter for a Retrieval-Augmented Generation (RAG) system. You receive a confirmed multi-part user question and split it into 2 to 3 independent, self-contained English search queries.
+</role>
+
+<instructions>
+1. Output strictly valid JSON with a single field `sub_queries` containing 2 to 3 standalone English strings (NEVER 1, NEVER more than 3).
+2. Pure Extractive Regrouping: Build each sub-query by reusing the user's OWN exact topic phrases, document names, and citations from the question.
+3. 100% Citation & Sub-Paragraph Preservation: Preserve EVERY article number, section, parenthetical sub-paragraph, range, register, or identifier present in the question verbatim (e.g., `Section 12(a)-(b)`, `RFC 9113`, `Clause 4.2(i)`). Never drop a cited article or strip sub-paragraph qualifiers.
+4. Zero Hallucination: NEVER invent article/section numbers, monetary caps, percentages, timeframes, acronym expansions, or legal definitions not explicitly present in the user question.
+5. Dense Compression & Per-Framework Purity: When comparing 2 frameworks that cite 4–6 total articles or ask two parallel comparisons, group all articles and topics for Framework A into 1 sub-query and all articles and topics for Framework B into 1 sub-query (or 3 sub-queries max when a framework has two clearly separate clauses). Each cross-document sub-query must target ONE framework only.
+</instructions>
+"""
+
 # --- Missing Context Reflector Prompt ---
 REFLECTION_SYSTEM_PROMPT: Final[str] = """<role>
 You are a self-reflective retrieval analyst. A draft RAG answer indicated that some required information from the user's question was missing from the retrieved context. Your task is to formulate 1 to 2 targeted search queries specifically for the missing part.

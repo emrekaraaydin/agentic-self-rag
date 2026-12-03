@@ -187,28 +187,28 @@ NODES: Dict[str, NodeSpec] = {
         id="decompose",
         x1=152, y1=266, x2=286, y2=344,
         title="Decompose",
-        sub1="qwen2.5:7b",
-        sub2="<= 3 sub-queries",
+        sub1="3B LoRA id=0,1",
+        sub2="Router -> Split",
     ),
     "retrieve": NodeSpec(
         id="retrieve",
         x1=320, y1=266, x2=454, y2=344,
-        title="Retrieve",
-        sub1="Qdrant Top-50",
-        sub2="nomic-embed",
+        title="Hybrid Search",
+        sub1="Dense+BM25 RRF",
+        sub2="Catalog · k=50",
     ),
     "grade_ret": NodeSpec(
         id="grade_ret",
         x1=488, y1=266, x2=628, y2=344,
         title="Grade Docs",
-        sub1="FlashRank",
+        sub1="FlashRank Hdr",
         sub2="top-8 · th>=0.03",
     ),
     "generate": NodeSpec(
         id="generate",
         x1=678, y1=266, x2=812, y2=344,
         title="Generate",
-        sub1="qwen2.5:7b",
+        sub1="7B / 3B LoRA #3",
         sub2="grounded draft",
     ),
     "grade_hal": NodeSpec(
@@ -216,7 +216,7 @@ NODES: Dict[str, NodeSpec] = {
         x1=852, y1=266, x2=1002, y2=344,
         title="Verify NLI",
         sub1="ModernBERT-NLI",
-        sub2="entail>=0.40",
+        sub2="8K · max(contra)",
     ),
     "verified": NodeSpec(
         id="verified",
@@ -236,7 +236,7 @@ NODES: Dict[str, NodeSpec] = {
         id="reflect",
         x1=668, y1=92, x2=852, y2=148,
         title="Reflect Missing",
-        sub1="qwen2.5:7b (reflect < 1)",
+        sub1="3B LoRA id=2 (reflect < 1)",
         is_muted=True, radius=9,
     ),
     "fallback": NodeSpec(
@@ -307,11 +307,21 @@ EDGES: Dict[str, EdgeSpec] = {
     ),
     "grade_hal->reflect": EdgeSpec(
         id="grade_hal->reflect",
-        waypoints=((927, 266), (927, 120), (852, 120)),
+        waypoints=((927, 266), (927, 134), (852, 134)),
         label=EdgeLabelSpec(
             text="missing context (< 1)",
-            cx=924, cy=97,
-            font_role="sans_medium", font_size=8.8, pad_x=6.5, pad_y=2.8,
+            cx=927, cy=200,
+            font_role="sans_medium", font_size=8.6, pad_x=6.0, pad_y=2.6,
+        ),
+        is_muted=True,
+    ),
+    "reflect->verified": EdgeSpec(
+        id="reflect->verified",
+        waypoints=((852, 106), (1112, 106), (1112, 275)),
+        label=EdgeLabelSpec(
+            text="[] no missing",
+            cx=1030, cy=106,
+            font_role="sans_medium", font_size=8.4, pad_x=5.8, pad_y=2.5,
         ),
         is_muted=True,
     ),
@@ -739,12 +749,12 @@ def build_static_base(fonts: FontSet) -> Image.Image:
     draw.line((s(24), s(556), s(LOGICAL_W - 24), s(556)), fill=CARD_BORDER_RGB, width=int(round(s(1.0))))
 
     # 4. Header left title + subtitle
-    draw_left_text_vcenter(draw, 28, 30, "Self-Reflective Agentic RAG", fonts.get("sans_bold", 21.0), TEXT_PRIMARY_RGB)
+    draw_left_text_vcenter(draw, 28, 30, "Self-Reflective Agentic RAG v4.2", fonts.get("sans_bold", 21.0), TEXT_PRIMARY_RGB)
     draw_left_text_vcenter(
         draw,
         28,
         54,
-        "LangGraph Bounded Cyclic StateGraph  ·  src/graph.py",
+        "LangGraph StateGraph  ·  Hybrid RRF + 3B Multi-LoRA Control",
         fonts.get("mono_regular", 12.0),
         TEXT_SUB_RGB,
     )
@@ -933,16 +943,16 @@ def compute_segment_1(f: int) -> FrameState:
         header_col = CYAN_RGB
 
     if f < 16:
-        tel = "State: sub_queries<=3 · top_k=50 · rerank_top_n=8"
+        tel = "State: LoRA id=0,1 · Hybrid BM25+Dense · auto-catalog"
         tel_col = CYAN_RGB
     elif f < 25:
-        tel = "State: is_relevant=True · docs=8 (th>=0.03) -> generate"
+        tel = "State: is_relevant=True · FlashRank top-8 -> Generate"
         tel_col = CYAN_RGB
     elif f < 35:
-        tel = "State: verifying NLI · entail>=0.40 · contra<=0.25"
+        tel = "State: ModernBERT-NLI 8K · entail>=0.40 · contra<0.25"
         tel_col = CYAN_RGB
     else:
-        tel = "State: is_relevant=True · entail=0.84 · contra=0.02 -> Verified"
+        tel = "State: entail=0.88 · max(contra)=0.02 -> Verified"
         tel_col = EMERALD_RGB
 
     return FrameState(

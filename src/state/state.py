@@ -35,3 +35,4 @@ class GraphState(TypedDict):
     retained_documents: NotRequired[List[Document]]
     retrieval_reflection_retry_count: NotRequired[int]
     needs_additional_retrieval: NotRequired[bool]
+    reflection_skip_retrieval: NotRequired[bool]

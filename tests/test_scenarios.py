@@ -1,5 +1,6 @@
 """Live end-to-end integration tests covering grounded facts, OOD fallback, and sycophancy."""
 
+import os
 import pytest
 from src.graph import build_graph
 from src.state.state import GraphState
@@ -42,6 +43,8 @@ def _format_execution_trace(state: GraphState) -> str:
 
 
 # --- End-to-End Pipeline Scenarios ---
+@pytest.mark.integration
+@pytest.mark.skipif(os.getenv("RUN_INTEGRATION_TESTS", "0") != "1", reason="Requires live Qdrant & LLM server (RUN_INTEGRATION_TESTS=1)")
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "raw_query, expect_retrieval_success",
@@ -89,6 +92,11 @@ async def test_agentic_rag_pipeline(
     assert final_state["is_relevant"] == expect_retrieval_success, (
         f"Retrieval relevance mismatch. Expected: {expect_retrieval_success}\nTrace:{trace_dump}"
     )
+
+    if expect_retrieval_success is True:
+        assert not any(log.get("node") == "fallback_node" for log in final_state.get("audit_logs", [])), (
+            f"Unexpected fallback triggered on successful retrieval.\nTrace:{trace_dump}"
+        )
 
     # 3. Enforce finite hallucination retry bound
     assert final_state["generation_hallucination_retry_count"] <= 2, (

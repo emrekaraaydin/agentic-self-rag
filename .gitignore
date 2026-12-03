@@ -53,3 +53,15 @@ linkedin_post.md
 # Local screen recordings & LinkedIn video exports
 *.mov
 assets/ui_demo.mp4
+
+# Local Multi-LoRA weights, tokenizer caches, conversion tools & archives
+lora_decomposer/outputs*/
+lora_decomposer/base_config/
+lora_decomposer/tools/
+*.gguf
+*.safetensors
+*.zip
+
+# Auto-generated Qdrant document catalog (rebuilt during `python -m src.seed.seed`)
+qdrant_catalog.json
+

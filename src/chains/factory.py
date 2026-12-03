@@ -67,9 +67,20 @@ def create_query_rewriter_chain() -> RunnableSerializable[Dict[str, Any],str]:
     return prompt | slm | StrOutputParser()
 
 
+def get_decomposer_llm() -> ChatOllama:
+    """Return the ChatOllama client for query decomposition (defaults to LLM_MODEL unless DECOMPOSER_MODEL is set)."""
+    return ChatOllama(
+        model=settings.DECOMPOSER_MODEL,
+        base_url=settings.OLLAMA_BASE_URL,
+        temperature=settings.LLM_TEMPERATURE,
+        num_ctx=settings.DECOMPOSER_NUM_CTX,
+        client_kwargs={"timeout": settings.REQUEST_TIMEOUT},
+    )
+
+
 def create_query_decomposer_chain() -> RunnableSerializable[Dict[str, Any], QueryPlan]:
     """Create the structured query planner chain for comparative or multi-statute questions."""
-    llm = get_base_llm()
+    llm = get_decomposer_llm()
     structured_llm = llm.with_structured_output(QueryPlan)
     prompt = ChatPromptTemplate.from_messages(
         [

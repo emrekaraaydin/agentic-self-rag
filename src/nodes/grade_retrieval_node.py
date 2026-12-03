@@ -2,10 +2,10 @@
 
 import asyncio
 import logging
-import math
 from typing import Any, Dict, List, Set
 from flashrank import Ranker, RerankRequest
 from langchain_core.documents import Document
+from config import settings
 from config.settings import (
     FLASHRANK_CACHE_DIR,
     RERANK_DEFAULT_THRESHOLD,
@@ -13,6 +13,7 @@ from config.settings import (
     RERANK_REWRITE_THRESHOLD,
     RERANK_TOP_N,
 )
+from src.indexing.catalog import get_doc_title_map, load_catalog
 from src.state.state import GraphState
 
 logger = logging.getLogger(__name__)
@@ -24,24 +25,48 @@ ranker_instance = Ranker(
     cache_dir=str(FLASHRANK_CACHE_DIR),
 )
 
-_SUBQUERY_PAD_FLOOR = 0.005
-
 
 def _doc_chunk_id(doc: Document) -> str:
     """Return a stable unique identifier for a retrieved Document chunk."""
     return str(doc.metadata.get("chunk_id") or doc.metadata.get("id") or doc.page_content)
 
 
+def _format_passage_for_rerank(doc: Document) -> str:
+    """Ensure FlashRank sees document identity & page even on legacy chunks without headers."""
+    text = doc.page_content or ""
+    if not settings.FLASHRANK_INCLUDE_HEADER or text.lstrip().startswith("[Document:"):
+        return text
+    meta = doc.metadata or {}
+    doc_title = str(meta.get("doc_title") or "").strip()
+    if not doc_title:
+        source = str(meta.get("source") or "").strip()
+        if source:
+            title_map = get_doc_title_map(load_catalog(str(settings.CATALOG_PATH)))
+            doc_title = title_map.get(source, source)
+    if not doc_title:
+        return text
+    page = meta.get("page")
+    page_suffix = f" | Page {page}" if page is not None else ""
+    return f"[Document: {doc_title}{page_suffix}]\n{text}"
+
+
 async def _rerank_candidates(query: str, docs: List[Document]) -> List[Dict[str, Any]]:
     """Run FlashRank cross-encoder scoring asynchronously via worker thread."""
     if not docs:
         return []
+    orig_by_id = {idx: doc.page_content for idx, doc in enumerate(docs)}
     passages = [
-        {"id": idx, "text": doc.page_content, "metadata": doc.metadata}
+        {"id": idx, "text": _format_passage_for_rerank(doc), "metadata": doc.metadata}
         for idx, doc in enumerate(docs)
     ]
     rerank_request = RerankRequest(query=query, passages=passages)
-    return await asyncio.to_thread(ranker_instance.rerank, rerank_request)
+    ranked = await asyncio.to_thread(ranker_instance.rerank, rerank_request)
+    # Restore original page_content so header injection never mutates stored chunk text
+    for item in ranked:
+        idx = item.get("id")
+        if idx in orig_by_id:
+            item["text"] = orig_by_id[idx]
+    return ranked
 
 
 def _round_robin_merge(
@@ -140,7 +165,7 @@ async def grade_retrieval_node(state: GraphState) -> Dict[str, Any]:
                 passed = [
                     _item_to_document(item, sq)
                     for item in reranked
-                    if float(item["score"]) >= _SUBQUERY_PAD_FLOOR
+                    if float(item["score"]) >= settings.RERANK_MIN_SCORE_FLOOR
                 ][:2]
             new_buckets.append(passed)
             per_sq_selected[sq] = len(passed)
@@ -182,13 +207,13 @@ async def grade_retrieval_node(state: GraphState) -> Dict[str, Any]:
     if len(sub_query_documents) >= 2:
         sq_items = list(sub_query_documents.items())
         n_sq = len(sq_items)
-        per_sq_limit = max(2, math.ceil(RERANK_TOP_N / n_sq))
-        min_balanced = min(2, per_sq_limit)
+        min_balanced = 2
 
         logger.info(
-            "Balanced per-subquery grading for %d sub-queries (limit=%d, threshold=%.2f)",
+            "Balanced per-subquery grading for %d sub-queries (min_balanced=%d, top_n=%d, threshold=%.2f)",
             n_sq,
-            per_sq_limit,
+            min_balanced,
+            RERANK_TOP_N,
             active_threshold,
         )
 
@@ -218,14 +243,14 @@ async def grade_retrieval_node(state: GraphState) -> Dict[str, Any]:
                 _item_to_document(item, sq)
                 for item in reranked
                 if float(item["score"]) >= active_threshold
-            ][:per_sq_limit]
+            ][:RERANK_TOP_N]
 
             if any_passed_threshold and len(passed) < min_balanced:
                 existing_texts = {d.page_content for d in passed}
                 for item in reranked:
                     if len(passed) >= min_balanced:
                         break
-                    if float(item["score"]) >= _SUBQUERY_PAD_FLOOR and item["text"] not in existing_texts:
+                    if float(item["score"]) >= settings.RERANK_MIN_SCORE_FLOOR and item["text"] not in existing_texts:
                         passed.append(_item_to_document(item, sq))
                         existing_texts.add(item["text"])
 
@@ -298,7 +323,8 @@ async def grade_retrieval_node(state: GraphState) -> Dict[str, Any]:
     if is_relevant and len(filtered_documents) < RERANK_MIN_DOCS:
         target_count = min(RERANK_MIN_DOCS, len(rerank_results), RERANK_TOP_N)
         for item in rerank_results[len(filtered_documents) : target_count]:
-            filtered_documents.append(_item_to_document(item, single_query))
+            if float(item["score"]) >= settings.RERANK_MIN_SCORE_FLOOR:
+                filtered_documents.append(_item_to_document(item, single_query))
 
     selected_documents = filtered_documents[:RERANK_TOP_N]
     sources = _build_sources(selected_documents)

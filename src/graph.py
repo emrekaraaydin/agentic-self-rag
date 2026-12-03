@@ -12,6 +12,7 @@ from src.nodes.transform_query_node import transform_query_node
 from src.nodes.fallback_node import fallback_node
 from src.edges.routing import (
     route_after_hallucination,
+    route_after_reflection,
     route_after_retrieval,
 )
 from src.state.state import GraphState
@@ -41,12 +42,20 @@ def build_graph():
     # 3. Direct Edges
     workflow.add_edge("decompose_query_node", "retrieve_node")
     workflow.add_edge("transform_query_node", "retrieve_node")
-    workflow.add_edge("reflect_missing_context_node", "retrieve_node")
     workflow.add_edge("retrieve_node", "grade_retrieval_node")
     workflow.add_edge("generate_node", "grade_hallucination_node")
     workflow.add_edge("fallback_node", END)
 
     # 4. Conditional Edges
+    # Post-reflection skip-or-retrieve decision
+    workflow.add_conditional_edges(
+        "reflect_missing_context_node",
+        route_after_reflection,
+        {
+            "retrieve_node": "retrieve_node",
+            "grade_hallucination_node": "grade_hallucination_node",
+        },
+    )
     # Post-rerank sufficiency decision
     workflow.add_conditional_edges(
     "grade_retrieval_node",

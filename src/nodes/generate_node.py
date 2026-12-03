@@ -1,7 +1,7 @@
 """Context-grounded LLM response generation node with hallucination retry feedback."""
 
 import logging
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 from langchain_core.documents import Document
 from tenacity import (
     before_sleep_log,
@@ -10,7 +10,9 @@ from tenacity import (
     stop_after_attempt,
     wait_exponential,
 )
+from config import settings
 from src.chains.factory import create_generator_chain
+from src.chains.llama_client import invoke_generator_lora
 from src.state.state import GraphState
 
 logger = logging.getLogger(__name__)
@@ -24,8 +26,20 @@ logger = logging.getLogger(__name__)
     retry=retry_if_exception_type(Exception),
     before_sleep=before_sleep_log(logger, logging.WARNING),
 )
-async def _invoke_generator_chain_with_retry(context: str, question: str, retry_notes: str) -> str:
-    """Invoke the generator LCEL chain with transient-error backoff retries."""
+async def _invoke_generator_chain_with_retry(
+    context: str,
+    question: str,
+    retry_notes: str,
+    max_tokens: int = 1024,
+) -> str:
+    """Invoke the configured generator backend (Ollama default or llama-server Multi-LoRA)."""
+    if settings.GENERATOR_BACKEND == "llama_server":
+        return await invoke_generator_lora(
+            context=context,
+            question=question,
+            retry_notes=retry_notes,
+            max_tokens=max_tokens,
+        )
     generator_chain = create_generator_chain()
     return await generator_chain.ainvoke(
         {"context": context, "question": question, "retry_notes": retry_notes}
@@ -34,13 +48,66 @@ async def _invoke_generator_chain_with_retry(context: str, question: str, retry_
 
 def _build_retry_notes(state: GraphState) -> str:
     """Build strict grounding constraints when regenerating after an NLI failure."""
-    if not state.get("hallucination_reasoning"):
+    raw = state.get("hallucination_reasoning")
+    if not raw:
         return ""
 
-    constraint_message = (
-        "\nYour previous response contradicted / was not supported by the context; stick strictly to the context.\n"
+    concise_reason = " ".join(str(raw).split())[:280]
+    return (
+        "<retry_notes>\n"
+        "- Your previous response contradicted or was not supported by the context; stick strictly to the provided context.\n"
+        f"- Verifier feedback: {concise_reason}\n"
+        "</retry_notes>"
     )
-    return f"<retry_notes>\n- {constraint_message}\n</retry_notes>"
+
+
+def _parse_page_key(doc: Document) -> Tuple[int, int]:
+    """Return a sortable (missing_flag, page_number) key for natural reading order."""
+    raw = (doc.metadata or {}).get("page")
+    if raw is None or isinstance(raw, bool):
+        return (1, 0)
+    try:
+        return (0, int(raw))
+    except (TypeError, ValueError):
+        return (1, 0)
+
+
+def _order_documents_for_context(documents: List[Document]) -> List[Document]:
+    """Group retrieved chunks by source (most relevant document first) and restore page order within each source."""
+    if len(documents) <= 1:
+        return list(documents)
+
+    grouped: Dict[str, List[Tuple[int, Document]]] = {}
+    source_rank: Dict[str, Tuple[float, int]] = {}
+
+    for idx, doc in enumerate(documents):
+        meta = doc.metadata or {}
+        source = str(meta.get("source") or "unknown")
+        grouped.setdefault(source, []).append((idx, doc))
+        raw_score = meta.get("rerank_score")
+        score = float(raw_score) if isinstance(raw_score, (int, float)) and not isinstance(raw_score, bool) else 0.0
+        prev = source_rank.get(source)
+        if prev is None or score > prev[0]:
+            source_rank[source] = (score, -idx)
+
+    ordered_sources = sorted(source_rank.keys(), key=lambda s: source_rank[s], reverse=True)
+    ordered_docs: List[Document] = []
+    for source in ordered_sources:
+        items = grouped[source]
+        items.sort(
+            key=lambda pair: (
+                _parse_page_key(pair[1]),
+                pair[1].metadata.get("chunk_index")
+                if isinstance((pair[1].metadata or {}).get("chunk_index"), int)
+                else pair[0],
+            )
+        )
+        ordered_docs.extend(doc for _, doc in items)
+    return ordered_docs
+
+
+def _format_documents_for_context(docs: List[Document]) -> str:
+    return "\n\n---\n\n".join(f"Document [{idx + 1}] (Source: {(doc.metadata or {}).get('source') or 'unknown'}):\n{doc.page_content}" for idx, doc in enumerate(docs))
 
 
 # --- Graph Node ---
@@ -50,11 +117,7 @@ async def generate_node(state: GraphState) -> Dict[str, Any]:
 
     question: str = state["question"]
     documents: List[Document] = state.get("documents", [])
-
-    formatted_context: str = "\n\n---\n\n".join(
-        f"Document [{idx + 1}] (Source: {doc.metadata.get('source', 'unknown')}):\n{doc.page_content}"
-        for idx, doc in enumerate(documents)
-    )
+    ordered_documents: List[Document] = _order_documents_for_context(documents)
 
     retry_notes: str = _build_retry_notes(state)
     is_retry: bool = bool(retry_notes)
@@ -62,22 +125,30 @@ async def generate_node(state: GraphState) -> Dict[str, Any]:
     if is_retry:
         logger.info("Regenerating with prior grader reasoning injected: %s", retry_notes)
 
-    generation: str = await _invoke_generator_chain_with_retry(
+    formatted_context: str = _format_documents_for_context(ordered_documents)
+    generation = await _invoke_generator_chain_with_retry(
         context=formatted_context,
         question=question,
         retry_notes=retry_notes,
+        max_tokens=1024,
     )
 
     logger.info("Response successfully generated by LLM.")
 
     log_entry: Dict[str, Any] = {
         "node": "generate_node",
+        "backend": settings.GENERATOR_BACKEND,
         "input_question": question,
         "context_doc_count": len(documents),
         "generated_char_length": len(generation),
         "generated_text": generation,
         "used_retry_notes": is_retry,
         "success": True,
+        "generator_lora_id": (
+            settings.GENERATOR_LORA_ID
+            if settings.GENERATOR_BACKEND == "llama_server"
+            else None
+        ),
     }
 
     return {

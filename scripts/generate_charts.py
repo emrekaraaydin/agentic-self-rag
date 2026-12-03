@@ -391,13 +391,26 @@ def _csv_slice_means(rows: Sequence[Dict[str, str]]) -> Tuple[float, ...]:
     return tuple(means)
 
 
+def _resolve_artifact(data_dir: Path, filename: str, subdirs: Sequence[str] = ()) -> Path:
+    """Locate an evaluation artifact in modular evaluation/results/ subdirs or flat data_dir."""
+    candidates = [data_dir / filename]
+    for sub in subdirs:
+        candidates.append(data_dir / sub / filename)
+    for path in candidates:
+        if path.exists():
+            return path
+    raise FileNotFoundError(f"Could not locate {filename} under {data_dir}")
+
+
 def load_and_verify_all(data_dir: Path) -> BenchmarkBundle:
     """Load all 5 raw artifacts, compute metrics, and assert every invariant."""
-    naive_records = _load_json_records(data_dir / "naive_rag_evaluation_results.json")
-    v2_records = _load_json_records(data_dir / "evaluation_results_nli_100.json")
-    v3_records = _load_json_records(data_dir / "evaluation_results_v3_30.json")
-    ragas_naive_rows = _load_csv_rows(data_dir / "ragas_results_naive_80.csv")
-    ragas_v2_rows = _load_csv_rows(data_dir / "ragas_results_v2_80.csv")
+    v12_subs = ("evaluation/results/v1_v2_corpus_100", "v1_v2_corpus_100")
+    v34_subs = ("evaluation/results/v3_v4_ablation_30", "v3_v4_ablation_30")
+    naive_records = _load_json_records(_resolve_artifact(data_dir, "naive_rag_evaluation_results.json", v12_subs))
+    v2_records = _load_json_records(_resolve_artifact(data_dir, "evaluation_results_nli_100.json", v12_subs))
+    v3_records = _load_json_records(_resolve_artifact(data_dir, "evaluation_results_v3_30.json", v34_subs))
+    ragas_naive_rows = _load_csv_rows(_resolve_artifact(data_dir, "ragas_results_naive_80.csv", v12_subs))
+    ragas_v2_rows = _load_csv_rows(_resolve_artifact(data_dir, "ragas_results_v2_80.csv", v12_subs))
 
     assert len(naive_records) == 100
     assert len(v2_records) == 100

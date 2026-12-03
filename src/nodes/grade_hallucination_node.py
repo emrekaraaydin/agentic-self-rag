@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 import threading
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -27,32 +28,28 @@ _NLI_TOKENIZER: Any = None
 _NLI_MODEL: Any = None
 _NLI_DEVICE: str = "cpu"
 
-_REFUSAL_PATTERNS: Tuple[str, ...] = (
-    "the context does not provide information about this topic",
-    "could not find any relevant documents",
-    "verified answer could not be generated",
-    "does not contain information",
-    "do not contain information",
-    "does not contain specific",
-    "do not contain specific",
-    "does not contain a specific",
-    "do not contain a specific",
-    "does not provide information",
-    "do not provide information",
-    "not mentioned in the provided",
-    "not directly mentioned in the provided",
-    "cannot confirm or deny",
+_REFUSAL_REGEXES: Tuple[re.Pattern, ...] = (
+    re.compile(r"(?:context|provided\s+(?:documents?|text|information|sources?)|knowledge\s+base)\s+(?:does|do)\s+not\s+(?:contain|provide|specify|mention|include|address|cover)", re.IGNORECASE),
+    re.compile(r"not\s+(?:directly\s+)?mentioned\s+in\s+the\s+provided", re.IGNORECASE),
+    re.compile(r"cannot\s+confirm\s+or\s+deny", re.IGNORECASE),
+    re.compile(r"could\s+not\s+find\s+any\s+relevant\s+documents", re.IGNORECASE),
+    re.compile(r"verified\s+answer\s+could\s+not\s+be\s+generated", re.IGNORECASE),
 )
 
-_POSITIVE_FACT_INDICATORS: Tuple[str, ...] = (
-    "in fact,",
-    "according to document",
-    "according to the provided",
-    "according to the documents",
-    "according to article",
-    "however, based on the provided",
-    "instead, the context",
+_FACTUAL_PIVOT_CUES: Tuple[str, ...] = (
+    "in fact",
+    "according to",
+    "however",
+    "whereas",
+    "instead,",
+    "pursuant to",
+    "under ",
+    "nevertheless",
+    "actually,",
+    "the context states",
+    "the document states",
 )
+_FACTUAL_PIVOT_REGEX = re.compile(r",?\s*\bbut\b", re.IGNORECASE)
 
 _MISSING_CONTEXT_PATTERNS: Tuple[str, ...] = (
     "does not contain",
@@ -115,11 +112,37 @@ def _get_nli_model() -> Tuple[Any, Any, str]:
 
 def _detect_clean_refusal(generation: str) -> bool:
     """Return True if the response is a clean refusal with no positive factual claims."""
-    low = (generation or "").strip().lower()
-    if not any(pat in low for pat in _REFUSAL_PATTERNS):
+    stripped = (generation or "").strip()
+    if not (0 < len(stripped) <= 280):
         return False
-    if any(ind in low for ind in _POSITIVE_FACT_INDICATORS):
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", stripped) if s.strip()]
+    if not (1 <= len(sentences) <= 2):
         return False
+
+    low = stripped.lower()
+    if not any(rx.search(low) for rx in _REFUSAL_REGEXES):
+        return False
+    if any(cue in low for cue in _FACTUAL_PIVOT_CUES) or _FACTUAL_PIVOT_REGEX.search(low):
+        return False
+
+    for sent in sentences:
+        sent_low = sent.lower()
+        if not any(rx.search(sent_low) for rx in _REFUSAL_REGEXES):
+            return False
+        if re.search(r"(?:,\s*and\s+|;\s+).*\b(?:must|shall|requires?|prohibits?|\d)", sent, re.IGNORECASE):
+            return False
+        if re.search(r"\b\d+(?:[.,/%]\d+)*\b|§", sent):
+            without_neg_span = re.sub(
+                r"(?:(?:does|do)\s+not\s+(?:contain|mention|specify|provide|include|address|cover)"
+                r"|not\s+(?:directly\s+)?mentioned\s+in\s+the\s+provided"
+                r"|cannot\s+confirm\s+or\s+deny)\b[^.;]*",
+                "",
+                sent,
+                flags=re.IGNORECASE,
+            )
+            if re.search(r"\b\d+(?:[.,/%]\d+)*\b|§", without_neg_span):
+                return False
+
     return True
 
 
@@ -251,9 +274,72 @@ def _score_nli_windows(
         triplets.append((float(probs[0]), float(probs[1]), float(probs[2])))
 
     p_entail = max(t[0] for t in triplets)
-    p_contra = min(t[2] for t in triplets)
+    p_contra = max(t[2] for t in triplets)
     p_neutral = max(0.0, 1.0 - p_entail - p_contra)
     return p_entail, p_neutral, p_contra, len(windows), total_tokens
+
+
+_LEADING_POLARITY_RE = re.compile(r"^(?:no|yes)[.,!]\s+", re.IGNORECASE)
+_MD_HEADING_PREFIX_RE = re.compile(r"^#{1,6}\s+", re.MULTILINE)
+_MD_BULLET_PREFIX_RE = re.compile(r"^\s*[-*•]\s+", re.MULTILINE)
+_MD_EMPHASIS_RE = re.compile(r"\*\*([^*\n]+)\*\*|__([^_\n]+)__")
+_SECTION_MIN_CHARS = 60
+_SECTION_MIN_ENTAIL_FLOOR = 0.25
+_MAX_NLI_SECTIONS = 6
+
+
+def _normalize_hypothesis_for_nli(text: str) -> str:
+    """Strip Markdown syntax and standalone leading polarity tokens before NLI verification.
+
+    Because NLI receives (context, answer) without the user question, a standalone leading
+    'No.' / 'Yes.' on a false-premise correction can trigger false contradiction against
+    verbatim affirmative context when followed by a substantive factual statement.
+    """
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return ""
+    cleaned = _MD_HEADING_PREFIX_RE.sub("", cleaned)
+    cleaned = _MD_BULLET_PREFIX_RE.sub("", cleaned)
+    cleaned = _MD_EMPHASIS_RE.sub(lambda m: m.group(1) or m.group(2) or "", cleaned)
+    cleaned = re.sub(r"[ \t]+", " ", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+
+    match = _LEADING_POLARITY_RE.match(cleaned)
+    if match:
+        remainder = cleaned[match.end() :].strip()
+        if len(remainder) >= 40:
+            cleaned = remainder
+    return cleaned
+
+
+def _split_nli_sections(raw_generation: str) -> List[str]:
+    """Split a long multi-section response into coarse normalized blocks for NLI fallback."""
+    text = (raw_generation or "").strip()
+    if not text:
+        return []
+
+    # Prefer explicit Markdown heading sections when present; otherwise split on blank lines.
+    if re.search(r"(?m)^#{2,4}\s+", text):
+        raw_parts = re.split(r"(?m)(?=^#{2,4}\s+)", text)
+    else:
+        raw_parts = re.split(r"\n\s*\n", text)
+
+    sections: List[str] = []
+    for part in raw_parts:
+        norm = _normalize_hypothesis_for_nli(part)
+        if not norm:
+            continue
+        if sections and len(norm) < _SECTION_MIN_CHARS:
+            sections[-1] = f"{sections[-1]}\n{norm}"
+        else:
+            sections.append(norm)
+
+    if len(sections) > _MAX_NLI_SECTIONS:
+        merged = sections[: _MAX_NLI_SECTIONS - 1]
+        merged.append("\n".join(sections[_MAX_NLI_SECTIONS - 1 :]))
+        sections = merged
+
+    return [s for s in sections if len(s) >= _SECTION_MIN_CHARS]
 
 
 def _evaluate_with_nli(
@@ -300,15 +386,44 @@ def _evaluate_with_nli(
             },
         )
 
+    normalized_hyp = _normalize_hypothesis_for_nli(generation)
     p_entail, p_neutral, p_contra, window_count, total_tokens = _score_nli_windows(
         passages,
-        generation.strip(),
+        normalized_hyp,
     )
     is_grounded = (p_contra < NLI_CONTRA_THRESHOLD) and (p_entail >= NLI_ENTAIL_THRESHOLD)
+    section_fallback_used = False
+    section_count = 0
+
+    # Length-dilution fallback: when a long multi-section answer has low contradiction
+    # but diluted whole-answer entailment, verify each section independently.
+    if not is_grounded and p_contra < NLI_CONTRA_THRESHOLD:
+        sections = _split_nli_sections(generation)
+        if len(sections) >= 2:
+            section_fallback_used = True
+            section_count = len(sections)
+            sec_scores = [_score_nli_windows(passages, sec) for sec in sections]
+            sec_entails = [s[0] for s in sec_scores]
+            sec_contras = [s[2] for s in sec_scores]
+            mean_sec_entail = sum(sec_entails) / len(sec_entails)
+            min_sec_entail = min(sec_entails)
+            max_sec_contra = max(sec_contras)
+
+            if (
+                max_sec_contra < NLI_CONTRA_THRESHOLD
+                and mean_sec_entail >= NLI_ENTAIL_THRESHOLD
+                and min_sec_entail >= _SECTION_MIN_ENTAIL_FLOOR
+            ):
+                is_grounded = True
+                p_entail = mean_sec_entail
+                p_contra = max_sec_contra
+                p_neutral = max(0.0, 1.0 - p_entail - p_contra)
+
     verdict = "grounded" if is_grounded else "hallucinated"
+    fallback_note = f", section_fallback={section_count}" if section_fallback_used else ""
     reasoning = (
         f"ModernBERT-large-nli entailment={p_entail:.4f}, neutral={p_neutral:.4f}, "
-        f"contradiction={p_contra:.4f} (windows={window_count}, tokens={total_tokens}, "
+        f"contradiction={p_contra:.4f} (windows={window_count}, tokens={total_tokens}{fallback_note}, "
         f"thresholds contra<{NLI_CONTRA_THRESHOLD:.2f}, entail>={NLI_ENTAIL_THRESHOLD:.2f})."
     )
     meta = {
@@ -317,6 +432,8 @@ def _evaluate_with_nli(
         "nli_contradiction": round(p_contra, 4),
         "window_count": window_count,
         "total_tokens": total_tokens,
+        "section_fallback_used": section_fallback_used,
+        "section_count": section_count,
     }
 
     return (

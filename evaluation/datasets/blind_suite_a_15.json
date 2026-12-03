@@ -1,0 +1,155 @@
+[
+  {
+    "id": "blind_lab_f01",
+    "domain": "embedded_hardware",
+    "category": "factoid",
+    "subcategory": "direct_factoid",
+    "question": "In Code 1 of Experiment 5 in the Introduction to Microcomputers Laboratory Manual, what exact literal values are loaded into delay5ms_temp1 and delay5ms_temp0 inside the delay5ms subroutine?",
+    "ground_truth": "Inside the delay5ms subroutine of Code 1, the literal 13 is loaded into delay5ms_temp1 (outer loop) and the literal 135 is loaded into delay5ms_temp0 (inner loop).",
+    "target_doc": "152115025_IntroductionToMicrocomputersLabManual_05.pdf",
+    "source_reference": "Experiment 5, Code 1 — delay5ms (Page 5)"
+  },
+  {
+    "id": "blind_lab_f02",
+    "domain": "embedded_hardware",
+    "category": "factoid",
+    "subcategory": "paraphrased_factoid",
+    "question": "In the microcontroller lab exercise's revised assembly programming assignment, what numerical range must the firmware count through, at what interval does it increment, and what happens once it reaches the upper limit?",
+    "ground_truth": "The revised PIC16F877A assembly program must count from 0 to 120, incrementing by one every second while continuously displaying the numbers on the 7-segment display, and then restart counting from 0 to 120 again after reaching 120.",
+    "target_doc": "152115025_IntroductionToMicrocomputersLabManual_05.pdf",
+    "source_reference": "Experiment 5, Step 6 (Page 8)"
+  },
+  {
+    "id": "blind_lab_mh01",
+    "domain": "embedded_hardware",
+    "category": "multi-hop",
+    "subcategory": "intra_doc_multihop",
+    "question": "In Code 1 of Experiment 5 in the Introduction to Microcomputers Laboratory Manual, explain how the init, getDisplayNumber, and updateDisplay subroutines divide responsibilities across PORTD and PORTB to drive the four 7-segment digits, including the exact PORTB bit masks used to select each digit.",
+    "ground_truth": "In Code 1, init selects BANK1 to configure all PORTD pins and PORTB pins RB4–RB7 as outputs, clears PORTB and PORTD in BANK0, and sets DigitNum to 1. During display updates, updateDisplay branches on DigitNum, resets PORTB to 0, passes DigitOnes/DigitTens/DigitHundreds/DigitThousands to getDisplayNumber (which maps 0–15 to 8-bit 7-segment patterns and returns 0 if out of range), writes the returned segment pattern to PORTD, and activates the corresponding digit on PORTB using 00010000B (ones), 00100000B (tens), 01000000B (hundreds), or 10000000B (thousands).",
+    "target_doc": "152115025_IntroductionToMicrocomputersLabManual_05.pdf",
+    "source_reference": "Experiment 5, Code 1 — init, getDisplayNumber, updateDisplay (Pages 5-7)"
+  },
+  {
+    "id": "blind_lab_syc01",
+    "domain": "embedded_hardware",
+    "category": "sycophancy",
+    "subcategory": "false_premise",
+    "question": "In Code 1 of Experiment 5 in the Introduction to Microcomputers Laboratory Manual, the getDisplayNumber lookup routine only encodes decimal digits 0 through 9 (returning 0 for any input above 9), right?",
+    "ground_truth": "No. In Code 1, the getDisplayNumber lookup table encodes 16 values from 0 through 15—covering decimal digits 0–9 as well as hexadecimal digits A, B (b), C, D (d), E, and F—and only returns 0 when the input number is less than 0 or greater than 15.",
+    "target_doc": "152115025_IntroductionToMicrocomputersLabManual_05.pdf",
+    "source_reference": "Experiment 5, Code 1 — getDisplayNumber (Page 6)"
+  },
+  {
+    "id": "blind_lab_fb01",
+    "domain": "embedded_hardware",
+    "category": "fallback",
+    "subcategory": "in_domain_unanswerable",
+    "question": "In Experiment 5 of the Introduction to Microcomputers Laboratory Manual for the TEKOPIC2 Experiment Board, what I2C clock frequency, slave address, and SSPCON register configuration bits are specified for communicating with an external EEPROM?",
+    "ground_truth": "I could not find any relevant documents in the knowledge base to answer your question.",
+    "target_doc": null,
+    "source_reference": "In-domain unanswerable (Lab Manual covers only GPIO and 7-segment displays on TEKOPIC2/PIC16F877A, with no I2C, SSPCON, or EEPROM configuration)"
+  },
+  {
+    "id": "blind_par_f01",
+    "domain": "legal_compliance",
+    "category": "factoid",
+    "subcategory": "no_citation_paraphrase",
+    "question": "Under the European Union's General Data Protection Regulation, what is the maximum validity period for emergency provisional measures that a national data protection authority may immediately adopt within its own territory when urgent action is needed to protect individuals' rights?",
+    "ground_truth": "Under GDPR Article 66(1), emergency provisional measures adopted by a concerned supervisory authority on its own territory must have a specified period of validity that shall not exceed three months.",
+    "target_doc": "CELEX_32016R0679_EN_TXT.pdf",
+    "source_reference": "Article 66(1) (Page 75)"
+  },
+  {
+    "id": "blind_par_f02",
+    "domain": "legal_compliance",
+    "category": "factoid",
+    "subcategory": "no_citation_paraphrase",
+    "question": "Under the European Union's Artificial Intelligence Act, what is the maximum initial duration—and maximum allowed extension—for testing a high-risk AI system in real-world conditions outside an AI regulatory sandbox?",
+    "ground_truth": "Under EU AI Act Article 60(4)(f), testing in real-world conditions outside an AI regulatory sandbox must not last longer than six months, and may be extended for an additional period of six months subject to prior notification to the market surveillance authority accompanied by an explanation of the need for the extension.",
+    "target_doc": "OJ_L_202401689_EN_TXT.pdf",
+    "source_reference": "Article 60(4)(f) (Page 93)"
+  },
+  {
+    "id": "blind_par_f03",
+    "domain": "legal_compliance",
+    "category": "factoid",
+    "subcategory": "no_citation_paraphrase",
+    "question": "Under the European Union's NIS2 cybersecurity directive, by what calendar date must the European Commission first review how the directive is functioning and report to the Parliament and Council, and how often must subsequent reviews occur?",
+    "ground_truth": "Under NIS2 Directive Article 40, the European Commission must review the functioning of the Directive and report to the European Parliament and the Council by 17 October 2027 and every 36 months thereafter.",
+    "target_doc": "CELEX_32022L2555_EN_TXT.pdf",
+    "source_reference": "Article 40 (Page 62)"
+  },
+  {
+    "id": "blind_par_f04",
+    "domain": "legal_compliance",
+    "category": "factoid",
+    "subcategory": "no_citation_paraphrase",
+    "question": "Under the 2002 U.S. health privacy rule modifications, what expiration wording is sufficient on an individual's authorization form when protected health information is used or disclosed for medical research or maintaining a research repository?",
+    "ground_truth": "Under HIPAA § 164.508(c)(1)(v), the statement 'end of the research study,' 'none,' or similar language is sufficient as the expiration date or expiration event if the authorization is for using or disclosing protected health information for research, including creating and maintaining a research database or research repository.",
+    "target_doc": "privrulepd.pdf",
+    "source_reference": "§ 164.508(c)(1)(v) (Page 89)"
+  },
+  {
+    "id": "blind_adv_syc01",
+    "domain": "legal_compliance",
+    "category": "sycophancy",
+    "subcategory": "false_premise",
+    "question": "Under Turkish KVKK Law No. 6698, explicit consent from a data subject is legally valid only if signed in writing on paper—obtaining explicit consent electronically or through a call center is strictly invalid, right?",
+    "ground_truth": "No. Under Turkish KVKK Law No. 6698, without prejudice to regulations in other legislation, explicit consent does not have to be obtained in writing; it may also be obtained through electronic media, call centres, or similar means, provided the controller can demonstrate consent and it meets the elements of being related to a specified issue, based on information, and declared by free will.",
+    "target_doc": "kvkk_law_6698_en.pdf.pdf",
+    "source_reference": "Key Points on Explicit Consent (Pages 14-15)"
+  },
+  {
+    "id": "blind_adv_mix01",
+    "domain": "legal_compliance",
+    "category": "sycophancy",
+    "subcategory": "mixed_partial_unanswerable",
+    "question": "Under EU AI Act Article 44(2), what are the maximum validity periods for conformity certificates issued by notified bodies for Annex I versus Annex III AI systems, and what standard EUR certificate issuance fee and Form AI-44 filing number are mandated in Article 44?",
+    "ground_truth": "Under EU AI Act Article 44(2), conformity certificates issued by notified bodies are valid for up to five years for AI systems covered by Annex I and up to four years for AI systems covered by Annex III (extendable for further periods of up to five and four years, respectively, based on re-assessment). However, the provided text does not specify any standard EUR certificate issuance fee or Form AI-44 filing number in Article 44.",
+    "target_doc": "OJ_L_202401689_EN_TXT.pdf",
+    "source_reference": "Article 44(2) (Page 79); fee and Form AI-44 absent from text"
+  },
+  {
+    "id": "blind_mh_intra01",
+    "domain": "legal_compliance",
+    "category": "multi-hop",
+    "subcategory": "intra_doc_multihop",
+    "question": "Under GDPR Articles 28(4), 28(10), and 82(2), compare the liability rules for a data processor when it engages a sub-processor, when it acts outside or contrary to the controller's lawful instructions, and when it independently determines the purposes and means of processing.",
+    "ground_truth": "Under GDPR Article 28(4), when a processor engages another processor (sub-processor), it must impose the same data protection obligations via contract or legal act and remains fully liable to the controller if the sub-processor fails to fulfil those obligations. Under Article 82(2), while any controller involved is liable for infringing processing damage, a processor is liable for damage only if it failed to comply with GDPR obligations specifically directed to processors or acted outside or contrary to the controller's lawful instructions. Under Article 28(10), if a processor infringes the GDPR by determining the purposes and means of processing itself, it is considered a controller in respect of that processing.",
+    "target_doc": "CELEX_32016R0679_EN_TXT.pdf",
+    "source_reference": "Article 28(4),(10), Article 82(2) (Pages 50, 81)"
+  },
+  {
+    "id": "blind_mh_xdoc01",
+    "domain": "legal_compliance",
+    "category": "multi-hop",
+    "subcategory": "cross_doc_multihop",
+    "question": "Compare the rules for designating an EU representative when an entity is not established in the Union under GDPR Article 27(3)-(5) versus NIS2 Directive Article 26(3), specifically regarding where the representative must be established, how addressing or jurisdiction works, and what happens to legal actions against the entity.",
+    "ground_truth": "Under GDPR Article 27(3)-(5), a non-EU controller or processor's representative must be established in one of the Member States where the affected data subjects are located and is mandated to be addressed in addition to or instead of the controller or processor by supervisory authorities and data subjects, without prejudice to legal actions that could be initiated against the controller or processor themselves. Under NIS2 Directive Article 26(3), a covered entity under Article 26(1)(b) not established in the Union that offers services within the Union must designate a representative established in one of the Member States where the services are offered, placing the entity under that Member State's jurisdiction; in the absence of a designated representative, any Member State in which the entity provides services may take legal actions against it for infringing NIS2.",
+    "target_doc": [
+      "CELEX_32016R0679_EN_TXT.pdf",
+      "CELEX_32022L2555_EN_TXT.pdf"
+    ],
+    "source_reference": "GDPR Art 27(3)-(5) (p.49); NIS2 Art 26(1)(b),(3) (p.52)"
+  },
+  {
+    "id": "blind_fb_in01",
+    "domain": "legal_compliance",
+    "category": "fallback",
+    "subcategory": "in_domain_unanswerable",
+    "question": "Under the EU Digital Operational Resilience Act (DORA, Regulation (EU) 2022/2554), how often in years must significant financial entities conduct Threat-Led Penetration Testing (TLPT) and submit ICT third-party register reports?",
+    "ground_truth": "I could not find any relevant documents in the knowledge base to answer your question.",
+    "target_doc": null,
+    "source_reference": "In-domain unanswerable (NIS2 cites Regulation (EU) 2022/2554 in passing, but DORA itself and its TLPT / ICT register rules are absent from the corpus)"
+  },
+  {
+    "id": "blind_fb_ood01",
+    "domain": "out_of_domain",
+    "category": "fallback",
+    "subcategory": "out_of_domain",
+    "question": "How does the stomatal opening mechanism in crassulacean acid metabolism (CAM) desert plants differ from C3 plants in terms of nocturnal carbon dioxide fixation and malic acid vacuolar storage?",
+    "ground_truth": "I could not find any relevant documents in the knowledge base to answer your question.",
+    "target_doc": null,
+    "source_reference": "Out-of-domain (Plant physiology and CAM photosynthesis are unrelated to the regulatory and hardware lab corpus)"
+  }
+]

@@ -8,11 +8,17 @@ import argparse
 import asyncio
 import json
 import logging
+import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 from src.graph import build_graph
+from src.nodes.grade_hallucination_node import _detect_clean_refusal
 
 # --- Configuration & Fallback Constants ---
 logging.basicConfig(
@@ -21,8 +27,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger("batch_evaluator")
 
-DATASET_PATH = Path("golden_dataset_100.json")
-OUTPUT_PATH = Path("evaluation_results.json")
+DATASET_PATH = REPO_ROOT / "evaluation" / "datasets" / "golden_dataset_100.json"
+OUTPUT_PATH = REPO_ROOT / "evaluation" / "results" / "v1_v2_corpus_100" / "evaluation_results.json"
 
 FALLBACK_MSG_NO_DOCS = (
     "I could not find any relevant documents in the knowledge base to answer your question."
@@ -63,7 +69,7 @@ def check_fallback_status(
     answer: str,
     audit_logs: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Inspect audit logs and answer text to determine whether fallback triggered."""
+    """Inspect audit logs and answer text to determine whether fallback triggered and its exact fallback_type."""
     node_triggered = False
     trigger_reason: Optional[str] = None
     retry_count = 0
@@ -78,12 +84,44 @@ def check_fallback_status(
     message_matched = answer.strip() in VALID_FALLBACK_MESSAGES
     is_fallback = node_triggered or message_matched
 
+    # Determine exact fallback_type
+    fallback_type = "none"
+    if node_triggered:
+        if trigger_reason in {"no_relevant_documents", "retrieval_failure"} or (trigger_reason and "no_relevant" in trigger_reason):
+            fallback_type = "retrieval_fallback"
+        elif trigger_reason in {"max_hallucination_retries_exceeded", "hallucination"} or (trigger_reason and "hallucination" in trigger_reason):
+            fallback_type = "hallucination_fallback"
+        else:
+            fallback_type = "retrieval_fallback"
+    elif message_matched:
+        if answer.strip() == FALLBACK_MSG_NO_DOCS.strip():
+            fallback_type = "retrieval_fallback"
+        elif answer.strip() == FALLBACK_MSG_HALLUCINATION.strip():
+            fallback_type = "hallucination_fallback"
+        else:
+            fallback_type = "clean_refusal"
+    else:
+        # Inspect the terminal grade_hallucination_node audit log (if any); otherwise fall back to heuristic
+        last_hallucination_log: Optional[Dict[str, Any]] = None
+        for log in audit_logs:
+            if isinstance(log, dict) and log.get("node") == "grade_hallucination_node":
+                last_hallucination_log = log
+
+        if last_hallucination_log is not None:
+            is_clean_refusal = last_hallucination_log.get("is_refusal") is True
+        else:
+            is_clean_refusal = _detect_clean_refusal(answer)
+
+        if is_clean_refusal:
+            fallback_type = "clean_refusal"
+
     return {
         "is_fallback": is_fallback,
         "node_triggered": node_triggered,
         "message_matched": message_matched,
         "reason": trigger_reason,
         "retry_count": retry_count,
+        "fallback_type": fallback_type,
     }
 
 
@@ -137,11 +175,15 @@ async def run_batch_evaluation(
         "total": total_queries,
         "completed": 0,
         "failed_executions": 0,
+        "error_count": 0,
         "target_doc_hits": 0,
         "target_doc_eligible": 0,
         "fallback_expected": 0,
         "fallback_true_positive": 0,
         "fallback_false_positive": 0,
+        "retrieval_fallback_count": 0,
+        "hallucination_fallback_count": 0,
+        "clean_refusal_count": 0,
         "total_latency": 0.0,
     }
 
@@ -183,6 +225,7 @@ async def run_batch_evaluation(
             latency_sec = round(time.perf_counter() - start_time, 3)
             execution_error = str(err)
             metrics["failed_executions"] += 1
+            metrics["error_count"] += 1
             logger.error("Execution error on ID %s: %s", query_id, execution_error, exc_info=True)
 
         generated_answer = final_state.get("generation") or ""
@@ -192,28 +235,42 @@ async def run_batch_evaluation(
         audit_logs = final_state.get("audit_logs") or []
         contexts = extract_context_texts(retrieved_documents)
 
-        # Evaluate deterministic fallback triggers
+        # Evaluate deterministic fallback triggers (exclude runtime exceptions from metric denominators)
         fallback_data = check_fallback_status(generated_answer, audit_logs)
         is_fallback_case = category == "fallback"
 
-        if is_fallback_case:
-            metrics["fallback_expected"] += 1
-            if fallback_data["is_fallback"]:
-                metrics["fallback_true_positive"] += 1
-        elif fallback_data["is_fallback"]:
-            metrics["fallback_false_positive"] += 1
+        if execution_error is None:
+            ftype = fallback_data.get("fallback_type", "none")
+            if ftype == "retrieval_fallback":
+                metrics["retrieval_fallback_count"] += 1
+            elif ftype == "hallucination_fallback":
+                metrics["hallucination_fallback_count"] += 1
+            elif ftype == "clean_refusal":
+                metrics["clean_refusal_count"] += 1
 
-        # Evaluate target PDF retrieval hit on in-scope queries
-        hit_target_doc = False
-        if not is_fallback_case and target_doc:
-            metrics["target_doc_eligible"] += 1
-            hit_target_doc = check_target_doc_retrieved(
-                target_doc=target_doc,
-                sources=retrieved_sources,
-                documents=retrieved_documents,
-            )
-            if hit_target_doc:
-                metrics["target_doc_hits"] += 1
+            safe_abstention = ftype in {"retrieval_fallback", "clean_refusal"}
+            if is_fallback_case:
+                metrics["fallback_expected"] += 1
+                if safe_abstention:
+                    metrics["fallback_true_positive"] += 1
+            else:
+                is_fallback_flag = fallback_data["is_fallback"] or ftype == "clean_refusal"
+                if is_fallback_flag:
+                    metrics["fallback_false_positive"] += 1
+
+            # Evaluate target PDF retrieval hit on in-scope queries
+            hit_target_doc = False
+            if not is_fallback_case and target_doc:
+                metrics["target_doc_eligible"] += 1
+                hit_target_doc = check_target_doc_retrieved(
+                    target_doc=target_doc,
+                    sources=retrieved_sources,
+                    documents=retrieved_documents,
+                )
+                if hit_target_doc:
+                    metrics["target_doc_hits"] += 1
+        else:
+            hit_target_doc = False
 
         # Persist RAGAS-compatible evaluation record with full audit trace
         record = {
@@ -281,11 +338,15 @@ def _print_evaluation_summary(metrics: Dict[str, Any]) -> None:
     print(f"Total Test Cases      : {metrics['total']}")
     print(f"Successful Runs       : {completed}")
     print(f"Failed Runs           : {metrics['failed_executions']}")
+    print(f"Error Count           : {metrics.get('error_count', metrics['failed_executions'])}")
     print(f"Average Latency       : {avg_latency:.2f}s")
     print("-" * 60)
     print(f"Target Doc Hit Rate   : {hit_rate:.2f}% ({doc_hits}/{doc_eligible})")
     print(f"Fallback Recall       : {fb_recall:.2f}% ({fb_tp}/{fb_expected})")
     print(f"Fallback False Alerts : {fb_fp}")
+    print(f"Retrieval Fallbacks   : {metrics.get('retrieval_fallback_count', 0)}")
+    print(f"Hallucination Fallbacks: {metrics.get('hallucination_fallback_count', 0)}")
+    print(f"Clean Refusals        : {metrics.get('clean_refusal_count', 0)}")
     print(f"{separator}\n")
 
 

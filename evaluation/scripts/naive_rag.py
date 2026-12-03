@@ -8,9 +8,16 @@ import argparse
 import asyncio
 import json
 import logging
+import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parents[1]
+for _p in (str(REPO_ROOT), str(SCRIPT_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
@@ -30,8 +37,14 @@ from evaluate_batch import (
     load_dataset,
 )
 from src.chains.factory import get_base_llm
-from src.indexing.vector_store import get_vector_store
+from src.indexing.vector_store import (
+    get_embedding_model,
+    get_sync_qdrant_client,
+    get_vector_store,
+)
+from src.nodes.retrieve_node import _point_to_scored_document
 from src.prompts.system_prompts import GENERATOR_SYSTEM_PROMPT
+from config import settings
 
 # --- Configuration ---
 logging.basicConfig(
@@ -41,8 +54,8 @@ logging.basicConfig(
 logger = logging.getLogger("naive_rag")
 
 NAIVE_TOP_K = 8
-DATASET_PATH = Path("golden_dataset_100.json")
-OUTPUT_PATH = Path("naive_rag_evaluation_results.json")
+DATASET_PATH = REPO_ROOT / "evaluation" / "datasets" / "golden_dataset_100.json"
+OUTPUT_PATH = REPO_ROOT / "evaluation" / "results" / "v1_v2_corpus_100" / "naive_rag_evaluation_results.json"
 
 
 # --- Vector Retrieval Helpers ---
@@ -52,6 +65,23 @@ def _format_nomic_query(query: str) -> str:
     if cleaned_query.startswith("search_query:"):
         return cleaned_query
     return f"search_query: {cleaned_query}"
+
+
+_NAMED_DENSE_CACHE: Dict[str, bool] = {}
+
+
+def _collection_uses_named_dense(collection_name: str) -> bool:
+    """Return True if the target Qdrant collection stores dense vectors under the named key 'dense'."""
+    if collection_name in _NAMED_DENSE_CACHE:
+        return _NAMED_DENSE_CACHE[collection_name]
+    try:
+        info = get_sync_qdrant_client().get_collection(collection_name=collection_name)
+        vectors = info.config.params.vectors
+        has_named = isinstance(vectors, dict) and "dense" in vectors
+    except Exception:
+        has_named = False
+    _NAMED_DENSE_CACHE[collection_name] = has_named
+    return has_named
 
 
 @retry(
@@ -65,9 +95,23 @@ async def _fetch_documents_with_retry(
     query: str,
     top_k: int,
 ) -> List[Tuple[Document, float]]:
-    """Query Qdrant vector store with retry on transient errors."""
-    vector_store = get_vector_store()
+    """Query Qdrant vector store (pure dense cosine) with retry on transient errors."""
     formatted_query = _format_nomic_query(query)
+    collection_name = settings.QDRANT_COLLECTION_NAME
+    if _collection_uses_named_dense(collection_name):
+        dense_vec = await get_embedding_model().aembed_query(formatted_query)
+        resp = await asyncio.to_thread(
+            get_sync_qdrant_client().query_points,
+            collection_name=collection_name,
+            query=dense_vec,
+            using="dense",
+            limit=top_k,
+            with_payload=True,
+            with_vectors=False,
+        )
+        return [_point_to_scored_document(pt) for pt in resp.points]
+
+    vector_store = get_vector_store()
     return await vector_store.asimilarity_search_with_score(
         query=formatted_query,
         k=top_k,

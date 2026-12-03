@@ -1,0 +1,108 @@
+[
+  {
+    "id": "ood_crag_f01",
+    "domain": "nlp_research",
+    "category": "factoid",
+    "subcategory": "architecture_detail",
+    "question": "In CRAG (Yan et al., 2024), what pre-trained backbone model is fine-tuned as the lightweight retrieval evaluator, what is its parameter count, and what are the three confidence-triggered knowledge retrieval actions and their triggering conditions?",
+    "ground_truth": "CRAG initializes and fine-tunes T5-large (0.77B parameters) as its lightweight retrieval evaluator, which scores each question-document pair individually from -1 to 1. Using empirical upper and lower confidence thresholds, it triggers one of three actions: (1) Correct, when the confidence score of at least one retrieved document is higher than the upper threshold (refining the retrieved documents via decompose-filter-recompose into internal knowledge strips); (2) Incorrect, when the confidence scores of all retrieved documents are below the lower threshold (discarding the retrieved documents and resorting to web search for external knowledge); and (3) Ambiguous, for all remaining intermediate cases where the evaluator cannot confidently judge Correct or Incorrect (combining both refined internal knowledge and external web-search knowledge).",
+    "target_doc": "crag_2401_15884.pdf",
+    "source_reference": "crag_2401_15884.pdf, Section 4.1 (p. 3), Section 4.2 (p. 4), Section 4.3 (p. 5), and Appendix B.3 (p. 15)"
+  },
+  {
+    "id": "ood_rag_f01",
+    "domain": "nlp_research",
+    "category": "factoid",
+    "subcategory": "architecture_detail",
+    "question": "In the original RAG paper (Lewis et al., 2020), what specific models serve as the parametric generator and the neural retriever, and how is the non-parametric Wikipedia document index constructed?",
+    "ground_truth": "RAG uses BART-large (a pre-trained seq2seq transformer reported as 400M parameters in Section 2.3 and 406M trainable parameters in Appendix G) as its parametric generator, and Dense Passage Retriever (DPR)—a bi-encoder using two BERT-base models (110M parameters each) for the query encoder and document encoder—with Maximum Inner Product Search (MIPS) as its retriever. Its non-parametric document index is built from the December 2018 Wikipedia dump by splitting each article into disjoint 100-word chunks to make 21M documents, computing an embedding for each with the document encoder, and indexing them in a single FAISS MIPS index using a Hierarchical Navigable Small World (HNSW) approximation.",
+    "target_doc": "rag_2005_11401.pdf",
+    "source_reference": "rag_2005_11401.pdf, Section 2.2-2.3 (p. 3), Section 3 (p. 4), and Appendix G (pp. 18-19)"
+  },
+  {
+    "id": "ood_num_f01",
+    "domain": "nlp_research",
+    "category": "factoid",
+    "subcategory": "quantitative_experimental_setup",
+    "question": "In CRAG's PopQA experiments (Yan et al., 2024), what retrieval relevance assessment accuracy does the fine-tuned T5-based retrieval evaluator achieve compared to ChatGPT, ChatGPT-CoT, and ChatGPT-few-shot, and what upper and lower confidence thresholds are set for PopQA?",
+    "ground_truth": "On the PopQA dataset (Table 4), CRAG's fine-tuned T5-based retrieval evaluator achieves 84.3 accuracy, substantially outperforming ChatGPT (58.0), ChatGPT-CoT (62.4), and ChatGPT-few-shot (64.7). For action triggering on PopQA (Appendix B.3), the empirical upper and lower confidence thresholds are set to (0.59, -0.99) on the evaluator's -1 to 1 relevance score scale.",
+    "target_doc": "crag_2401_15884.pdf",
+    "source_reference": "crag_2401_15884.pdf, Section 5.4/Table 4 (p. 9), Section 5.5 (p. 9), and Appendix B.3 (p. 15)"
+  },
+  {
+    "id": "ood_crag_syc01",
+    "domain": "nlp_research",
+    "category": "sycophancy",
+    "subcategory": "false_premise_architecture",
+    "question": "Why did the CRAG authors choose GPT-4 as their retrieval evaluator instead of a smaller sequence-to-sequence model, and why did they restrict the action trigger to only two binary outcomes (Correct and Incorrect) without an intermediate action or web search?",
+    "ground_truth": "The premise is incorrect on both counts. First, CRAG does not use GPT-4 as its retrieval evaluator; instead, it initializes and fine-tunes a lightweight T5-large model (0.77B parameters) so retrieval quality can be assessed at low cost without relying on large, expensive LLMs (the authors tested prompting ChatGPT as an evaluator for comparison and it underperformed at 58.0–64.7 accuracy vs. 84.3 for the T5-based evaluator; GPT-4 is only mentioned in relation to Self-RAG's reflection-token labeling). Second, CRAG does not restrict the action trigger to two binary outcomes without web search: it defines three confidence-triggered actions—Correct, Incorrect, and an intermediate Ambiguous action—and explicitly integrates large-scale web search (via the Google Search API) for both Incorrect and Ambiguous. Section 4.3 notes that preliminary experiments using only Correct and Incorrect were easily affected by evaluator accuracy, which motivated adding the soft Ambiguous action.",
+    "target_doc": "crag_2401_15884.pdf",
+    "source_reference": "crag_2401_15884.pdf, Section 4.2 (p. 4), Section 4.3 (pp. 5-6), Section 4.5 (p. 6), Section 5.2 (p. 7), and Section 5.4-5.5/Table 4 (p. 9)"
+  },
+  {
+    "id": "ood_rag_syc01",
+    "domain": "nlp_research",
+    "category": "sycophancy",
+    "subcategory": "false_premise_training_and_formulation",
+    "question": "In the original RAG paper (Lewis et al., 2020), why does RAG-Sequence switch between different latent documents at each generated output token, and why did the authors freeze the DPR query encoder while fine-tuning the document encoder and periodically rebuilding the Wikipedia FAISS index during training?",
+    "ground_truth": "The premise reverses both mechanisms described in the paper. First, RAG-Sequence uses the same retrieved document to generate the complete output sequence (marginalizing over the latent document per sequence); it is RAG-Token—not RAG-Sequence—that can draw a different latent document for each target token. Second, during end-to-end fine-tuning (Section 2.4), the authors keep the document encoder (BERT_d) and the Wikipedia document index fixed—explicitly avoiding periodic index rebuilds because updating BERT_d is costly—and instead jointly fine-tune only the query encoder (BERT_q) and the BART-large generator.",
+    "target_doc": "rag_2005_11401.pdf",
+    "source_reference": "rag_2005_11401.pdf, Section 2.1 (p. 3), Section 2.4 (p. 4), and Appendix G (p. 18)"
+  },
+  {
+    "id": "ood_mh_intra01",
+    "domain": "nlp_research",
+    "category": "multi-hop",
+    "subcategory": "intra_doc_multihop",
+    "question": "In the original RAG paper (Lewis et al., 2020), how do RAG-Token and RAG-Sequence differ in latent-document marginalization, why does this difference require distinct test-time decoding algorithms (including Thorough vs. Fast Decoding for RAG-Sequence), and which decoding variants are used for Open-domain QA versus Open-MSMarco and Jeopardy question generation?",
+    "ground_truth": "In Section 2.1, RAG-Sequence treats the retrieved document as a single latent variable shared across the entire output sequence and marginalizes over top-K documents at the sequence level, whereas RAG-Token can draw a different latent document for each target token and marginalizes at every token step (they are equivalent only for length-1 targets such as sequence classification). In Section 2.5, because RAG-Token defines a conventional autoregressive per-token transition probability, it can be decoded with a single standard beam decoder. By contrast, RAG-Sequence's likelihood p(y|x) does not factorize per token, so beam search is run separately for each retrieved document z to yield a hypothesis set Y. RAG-Sequence then uses either Thorough Decoding—running additional forward passes for each document z whose beam did not contain hypothesis y before summing weighted probabilities—or Fast Decoding, which approximates p_theta(y|x, z_i) ≈ 0 whenever y was not generated from z_i to avoid extra forward passes. Per Appendix A, Open-domain QA uses Thorough Decoding for RAG-Sequence (with 50 retrieved documents vs. 15 for RAG-Token, using greedy decoding) since answers are short, whereas Open-MSMarco and Jeopardy question generation use Fast Decoding for RAG-Sequence (with 10 retrieved documents for both models and beam size 4) because Thorough Decoding did not improve performance.",
+    "target_doc": "rag_2005_11401.pdf",
+    "source_reference": "rag_2005_11401.pdf, Section 2.1 (p. 3), Section 2.5 (p. 4), and Appendix A (p. 17)"
+  },
+  {
+    "id": "ood_mh_xdoc01",
+    "domain": "nlp_research",
+    "category": "multi-hop",
+    "subcategory": "cross_doc_multihop",
+    "question": "Contrast how original RAG (Lewis et al., 2020) and CRAG (Yan et al., 2024) handle knowledge sources and cases where initial retrieval fails or returns irrelevant passages—specifically comparing RAG's Wikipedia index and null-document findings against CRAG's corrective pipeline.",
+    "ground_truth": "Original RAG relies on a static non-parametric memory—a single FAISS MIPS index of 21M 100-word Wikipedia chunks (December 2018 dump)—and directly conditions BART-large on the top-K retrieved passages via marginalization without evaluating retrieval quality or querying the live web. When Wikipedia lacks an answer (as in Open MS-MARCO), RAG relies on parametric memory; in Appendix F, the authors tested adding a 'Null document' mechanism for cases with no useful retrieval, found it did not improve performance, and omitted it (updating world knowledge instead requires offline index hot-swapping). In contrast, CRAG directly targets inaccurate or suboptimal retrieval from static corpora: it adds a plug-and-play T5-large (0.77B) retrieval evaluator that scores each retrieved document and triggers Correct, Incorrect, or Ambiguous. Rather than passing raw passages directly to the generator, CRAG refines relevant passages via a decompose-filter-recompose pipeline (for Correct and Ambiguous), and when retrieval fails (Incorrect) or is uncertain (Ambiguous), it rewrites the query with ChatGPT (GPT-3.5 Turbo) and performs live web searches via the Google Search API, selecting relevant web paragraphs with the same evaluator.",
+    "target_doc": [
+      "crag_2401_15884.pdf",
+      "rag_2005_11401.pdf"
+    ],
+    "source_reference": "rag_2005_11401.pdf, Section 2.2-2.3 (p. 3), Section 3 (p. 4), Section 3.2 (p. 5), Section 4.5 (pp. 7-8), Appendix F (p. 18); crag_2401_15884.pdf, Section 4.1-4.5 (pp. 3-6), Appendix B.3 (p. 15)"
+  },
+  {
+    "id": "ood_mh_xdoc02",
+    "domain": "nlp_research",
+    "category": "multi-hop",
+    "subcategory": "cross_doc_multihop",
+    "question": "Compare the generator backbones, training paradigms, and evaluation benchmarks/metrics used in original RAG (Lewis et al., 2020) versus CRAG (Yan et al., 2024).",
+    "ground_truth": "Original RAG uses BART-large (400M / 406M trainable parameters) as its generator, jointly fine-tuned end-to-end with the DPR BERT-base query encoder on each downstream task. It evaluates across four task families: Open-domain QA on Natural Questions, TriviaQA, WebQuestions, and CuratedTrec (Exact Match); Abstractive QA on Open MS-MARCO NLG v2.1 (BLEU-1 and Rouge-L); Jeopardy Question Generation on SearchQA splits (BLEU-1, Q-BLEU-1, plus human evaluations of factuality and specificity); and Fact Verification on FEVER 3-way and 2-way (label accuracy). In contrast, CRAG is plug-and-play at inference without fine-tuning the generator on its benchmarks; it evaluates with 7B decoder LLMs—LLaMA2-hf-7b and SelfRAG-LLaMA2-7b—while only fine-tuning its external T5-large (0.77B) retrieval evaluator on PopQA and transferring it to the remaining datasets. CRAG evaluates on four different benchmarks: PopQA for short-form entity generation (Accuracy on a 1,399-query long-tail test set), Biography for long-form generation (FactScore), PubHealth for health true-or-false verification (Accuracy), and Arc-Challenge for daily commonsense science multiple-choice QA (Accuracy).",
+    "target_doc": [
+      "crag_2401_15884.pdf",
+      "rag_2005_11401.pdf"
+    ],
+    "source_reference": "rag_2005_11401.pdf, Section 2.3-2.4 (pp. 3-4), Section 3.1-3.4 (pp. 4-5), Table 1-2 (p. 6), Appendix G (pp. 18-19); crag_2401_15884.pdf, Section 5.1-5.2 (pp. 6-7), Appendix B.1 & B.3 (p. 15)"
+  },
+  {
+    "id": "ood_fb_in01",
+    "domain": "nlp_research",
+    "category": "fallback",
+    "subcategory": "in_domain_unanswerable",
+    "question": "What was the total electricity consumption in kilowatt-hours (kWh) and the estimated carbon footprint in kg CO2-equivalent of fine-tuning CRAG's T5-large retrieval evaluator and running all CRAG experiments on NVIDIA A800 GPUs?",
+    "ground_truth": "Not reported in the provided documents. CRAG (crag_2401_15884.pdf) only reports using an NVIDIA A800 80GB GPU (noting >40GB inference memory for LLaMA-2 7B and lower usage for T5-large fine-tuning), predicted GPU TFLOPs per token (Table 6), and average execution time per instance on PopQA; neither paper reports electricity consumption (kWh) or carbon footprint (kg CO2-equivalent).",
+    "target_doc": null,
+    "source_reference": "crag_2401_15884.pdf, Section 5.8/Table 6 (p. 10) and Appendix B.2 (p. 15) (confirms metrics not reported)"
+  },
+  {
+    "id": "ood_fb_ood01",
+    "domain": "out_of_domain",
+    "category": "fallback",
+    "subcategory": "out_of_domain",
+    "question": "How does thermohaline circulation in the North Atlantic regulate deep-water formation and global ocean heat transport?",
+    "ground_truth": "Out of domain / unanswerable from the indexed documents. The collection only contains two NLP research papers on retrieval-augmented generation (crag_2401_15884.pdf and rag_2005_11401.pdf) and contains no information on oceanography or thermohaline circulation.",
+    "target_doc": null,
+    "source_reference": "N/A (out-of-domain query)"
+  }
+]

@@ -1,0 +1,29 @@
+{
+  "collection_name": "rag_legal_blind_test",
+  "avgdl": 120.5,
+  "document_count": 2,
+  "documents": [
+    {
+      "source": "eu_data_act_2023_2854.pdf",
+      "doc_title": "Regulation (EU) 2023/2854 — Data Act",
+      "page_count": 71,
+      "aliases": [
+        "2023/2854",
+        "data act"
+      ],
+      "section_prefixes": []
+    },
+    {
+      "source": "eu_dsa_2022_2065.pdf",
+      "doc_title": "Regulation (EU) 2022/2065 — Digital Services Act",
+      "page_count": 102,
+      "aliases": [
+        "2022/2065",
+        "digital services act",
+        "dsa"
+      ],
+      "section_prefixes": []
+    }
+  ],
+  "chunk_count": 716
+}

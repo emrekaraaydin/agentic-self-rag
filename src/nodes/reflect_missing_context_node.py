@@ -10,7 +10,9 @@ from tenacity import (
     stop_after_attempt,
     wait_exponential,
 )
+from config import settings
 from src.chains.factory import create_missing_context_reflector_chain
+from src.chains.llama_client import invoke_reflector_lora
 from src.chains.models import MissingContextPlan
 from src.state.state import GraphState
 
@@ -26,7 +28,13 @@ logger = logging.getLogger(__name__)
     before_sleep=before_sleep_log(logger, logging.WARNING),
 )
 async def _invoke_reflector(question: str, previous_queries: str, draft_answer: str) -> MissingContextPlan:
-    """Invoke the structured missing-context reflector chain with backoff retries."""
+    """Invoke the structured missing-context reflector (llama-server LoRA or Ollama chain)."""
+    if settings.REFLECTOR_BACKEND == "llama_server":
+        return await invoke_reflector_lora(
+            question=question,
+            previous_queries=previous_queries,
+            draft_answer=draft_answer,
+        )
     chain = create_missing_context_reflector_chain()
     return await chain.ainvoke(
         {
@@ -81,6 +89,28 @@ async def reflect_missing_context_node(state: GraphState) -> Dict[str, Any]:
         success = False
         logger.warning("Missing context reflection failed (%s); falling back to original question.", exc)
 
+    if success and not missing_sub_queries:
+        logger.info(
+            "Reflector confirmed no missing context (retry=%d); skipping redundant re-retrieval.",
+            current_retry + 1,
+        )
+        log_entry: Dict[str, Any] = {
+            "node": "reflect_missing_context_node",
+            "missing_sub_queries": [],
+            "retained_doc_count": 0,
+            "retry_count": current_retry + 1,
+            "skip_retrieval": True,
+            "success": True,
+        }
+        return {
+            "sub_queries": prev_queries,
+            "retained_documents": [],
+            "retrieval_reflection_retry_count": current_retry + 1,
+            "needs_additional_retrieval": False,
+            "reflection_skip_retrieval": True,
+            "audit_logs": [log_entry],
+        }
+
     if not missing_sub_queries:
         missing_sub_queries = [original_question] if original_question else []
 
@@ -93,11 +123,12 @@ async def reflect_missing_context_node(state: GraphState) -> Dict[str, Any]:
         len(retained_documents),
     )
 
-    log_entry: Dict[str, Any] = {
+    log_entry = {
         "node": "reflect_missing_context_node",
         "missing_sub_queries": missing_sub_queries,
         "retained_doc_count": len(retained_documents),
         "retry_count": current_retry + 1,
+        "skip_retrieval": False,
         "success": success and bool(missing_sub_queries),
     }
 
@@ -106,5 +137,6 @@ async def reflect_missing_context_node(state: GraphState) -> Dict[str, Any]:
         "retained_documents": retained_documents,
         "retrieval_reflection_retry_count": current_retry + 1,
         "needs_additional_retrieval": False,
+        "reflection_skip_retrieval": False,
         "audit_logs": [log_entry],
     }

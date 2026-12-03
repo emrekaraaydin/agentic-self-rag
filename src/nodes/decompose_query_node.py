@@ -11,6 +11,7 @@ from tenacity import (
 )
 from config import settings
 from src.chains.factory import create_query_decomposer_chain
+from src.chains.llama_client import invoke_two_stage_decomposer
 from src.chains.models import QueryPlan
 from src.state.state import GraphState
 
@@ -26,7 +27,9 @@ logger = logging.getLogger(__name__)
     before_sleep=before_sleep_log(logger, logging.WARNING),
 )
 async def _invoke_decomposer(question: str) -> QueryPlan:
-    """Invoke the structured query decomposer chain with exponential backoff."""
+    """Invoke the structured query decomposer (two-stage llama-server Multi-LoRA or Ollama chain)."""
+    if settings.DECOMPOSER_BACKEND == "llama_server" and settings.DECOMPOSER_TWO_STAGE:
+        return await invoke_two_stage_decomposer(question)
     chain = create_query_decomposer_chain()
     return await chain.ainvoke({"question": question})
 

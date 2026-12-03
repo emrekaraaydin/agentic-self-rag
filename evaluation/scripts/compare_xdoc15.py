@@ -3,20 +3,28 @@
 import json
 import os
 import statistics
+import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List
 
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+ROOT = SCRIPT_DIR.parents[1]
+for _p in (str(ROOT), str(SCRIPT_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 from compare_agentic_vs_naive import compute_context_purity, is_semantic_refusal
 
 # --- Input & Output Paths ---
-ROOT = Path(__file__).resolve().parent
-NAIVE_PATH = ROOT / "naive_rag_evaluation_results.json"
-AGENTIC_V1_PATH = ROOT / "evaluation_results.json"
-AGENTIC_V2_PATH = ROOT / "evaluation_results_xdoc15.json"
-REPORT_OUT = ROOT / "xdoc15_agentic_v2_karsilastirma.md"
+V1_V2_DIR = ROOT / "evaluation" / "results" / "v1_v2_corpus_100"
+V3_V4_DIR = ROOT / "evaluation" / "results" / "v3_v4_ablation_30"
+NAIVE_PATH = V1_V2_DIR / "naive_rag_evaluation_results.json"
+AGENTIC_V1_PATH = V1_V2_DIR / "evaluation_results.json"
+AGENTIC_V2_PATH = V3_V4_DIR / "evaluation_results_xdoc15.json"
+REPORT_OUT = ROOT / "docs" / "reports" / "xdoc15_agentic_v2_karsilastirma.md"
 
 
 # --- Cross-Document Scoring Helpers ---
