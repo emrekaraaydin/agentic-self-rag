@@ -78,23 +78,36 @@ TXT_MUTED = rgb("#6e7681")
 
 SLATE = rgb("#64748b")
 SLATE_LT = rgb("#cbd5e1")
-CYAN = rgb("#38bdf8")
-CYAN_BG = rgb("#0d2233")
-CYAN_BD = rgb("#1e5b88")
-EMERALD = rgb("#22c55e")
-EMERALD_LT = rgb("#4ade80")
-EMERALD_BG = rgb("#0d291e")
-EMERALD_BD = rgb("#166534")
-AMBER = rgb("#f59e0b")
-AMBER_LT = rgb("#fbbf24")
-AMBER_BG = rgb("#2c200b")
-AMBER_BD = rgb("#78480c")
-PURPLE = rgb("#a78bfa")
-PURPLE_BG = rgb("#1f1636")
-PURPLE_BD = rgb("#5b3ea8")
-ROSE = rgb("#f87171")
-ROSE_BG = rgb("#2d1216")
-ROSE_BD = rgb("#7f1d1d")
+# Restrained Monochrome-Slate + Single Primary Accent (Ice-Blue) + Minimal Semantic States
+ACCENT = rgb("#60a5fa")       # Primary active flow accent (calm ice-blue)
+ACCENT_LT = rgb("#93c5fd")    # Highlight text / packet tint
+ACCENT_BG = rgb("#152030")    # Subtle active tint
+ACCENT_BD = rgb("#2b4c73")    # Muted active border
+TRAIL = rgb("#4e7299")        # Soft visited path trail
+IDLE_LINE = rgb("#323b49")    # Clean neutral idle edges
+IDLE_BD = rgb("#2a323f")      # Clean neutral idle node borders
+IDLE_STRIPE = rgb("#353f4f")  # Subtle neutral left bar on idle cards
+IDLE_BADGE_BG = rgb("#181e28")
+IDLE_BADGE_BD = rgb("#2c3544")
+IDLE_BADGE_FG = rgb("#8892a0")
+
+CYAN = ACCENT
+CYAN_BG = ACCENT_BG
+CYAN_BD = ACCENT_BD
+EMERALD = rgb("#34d399")      # Muted emerald (only for Verified Answer)
+EMERALD_LT = rgb("#6ee7b7")
+EMERALD_BG = rgb("#112620")
+EMERALD_BD = rgb("#1f5a47")
+AMBER = rgb("#e5a93b")        # Soft warm amber (only for NLI retry catch)
+AMBER_LT = rgb("#f0c36d")
+AMBER_BG = rgb("#261f12")
+AMBER_BD = rgb("#664c1e")
+PURPLE = ACCENT               # Unified with primary ice-blue (no rainbow purple)
+PURPLE_BG = ACCENT_BG
+PURPLE_BD = ACCENT_BD
+ROSE = rgb("#e06c75")         # Soft muted coral (only for active OOD / Fallback)
+ROSE_BG = rgb("#271619")
+ROSE_BD = rgb("#6b2d34")
 
 
 # ---------------------------------------------------------------------------
@@ -244,12 +257,12 @@ NODES: Dict[str, NodeSpec] = {
             "• Or Full 3B: LoRA #3 (llama-server)",
             "• Reading-order context + retry feedback",
         ),
-        accent=EMERALD,
+        accent=ACCENT,
         fill=PANEL,
         badge="7B / 3B #3",
-        badge_fg=EMERALD_LT,
-        badge_bg=EMERALD_BG,
-        badge_bd=EMERALD_BD,
+        badge_fg=ACCENT_LT,
+        badge_bg=ACCENT_BG,
+        badge_bd=ACCENT_BD,
     ),
     "grade_hallucination": NodeSpec(
         id="grade_hallucination",
@@ -262,12 +275,12 @@ NODES: Dict[str, NodeSpec] = {
             "• Whole-answer entailment & contradiction",
             "• Detects partial missing multi-part context",
         ),
-        accent=AMBER,
+        accent=ACCENT,
         fill=PANEL,
         badge="NLI 8K",
-        badge_fg=AMBER_LT,
-        badge_bg=AMBER_BG,
-        badge_bd=AMBER_BD,
+        badge_fg=ACCENT_LT,
+        badge_bg=ACCENT_BG,
+        badge_bd=ACCENT_BD,
     ),
     "reflect": NodeSpec(
         id="reflect",
@@ -352,11 +365,11 @@ EDGES: Dict[str, EdgeSpec] = {
         src="grade_retrieval",
         dst="generate",
         pts=((1097.5, _sh(334)), (1097.5, _sh(440))),
-        color=EMERALD,
+        color=ACCENT,
         pill_text="relevant docs >= 1",
         pill_pos=(1097.5, _sh(386)),
-        pill_fg=EMERALD_LT,
-        pill_bd=EMERALD_BD,
+        pill_fg=ACCENT_LT,
+        pill_bd=ACCENT_BD,
     ),
     "grade_retrieval->fallback": EdgeSpec(
         id="grade_retrieval->fallback",
@@ -374,7 +387,7 @@ EDGES: Dict[str, EdgeSpec] = {
         src="generate",
         dst="grade_hallucination",
         pts=((940, _sh(502)), (825, _sh(502))),
-        color=EMERALD,
+        color=ACCENT,
     ),
     "grade_hallucination->generate": EdgeSpec(
         id="grade_hallucination->generate",
@@ -1117,21 +1130,21 @@ def draw_edge_pill(
     rect = (cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2)
 
     if state == "inactive":
-        draw_fg = lerp_rgb(BG, fg, 0.48)
-        draw_bd = lerp_rgb(BG, bd, 0.50)
+        draw_fg = TXT_MUTED
+        draw_bd = IDLE_BD
         fill_col = BG
         bw = 1
     elif state == "visited":
-        draw_fg = lerp_rgb(BG, fg, 0.85)
-        draw_bd = lerp_rgb(BG, bd, 0.85)
-        fill_col = lerp_rgb(BG, bd, 0.18)
+        draw_fg = lerp_rgb(TXT_SEC, fg, 0.55)
+        draw_bd = lerp_rgb(BORDER, bd, 0.70)
+        fill_col = SUBCARD
         bw = 1
     else:  # active
-        draw_fg = lerp_rgb(fg, WHITE, 0.22)
-        draw_bd = lerp_rgb(fg, WHITE, 0.15)
-        fill_col = lerp_rgb(BG, fg, 0.22)
+        draw_fg = lerp_rgb(fg, WHITE, 0.25)
+        draw_bd = lerp_rgb(fg, WHITE, 0.12)
+        fill_col = lerp_rgb(BG, fg, 0.18)
         bw = 2
-        glow_draw.rounded_rectangle(rect, radius=6, outline=rgba(fg, 200), width=5)
+        glow_draw.rounded_rectangle(rect, radius=6, outline=rgba(fg, 165), width=4)
 
     draw.rounded_rectangle(rect, radius=6, fill=(*fill_col, 255), outline=(*draw_bd, 255), width=bw)
     draw.text((cx, cy), text, font=font, fill=(*draw_fg, 255), anchor="mm")
@@ -1165,8 +1178,8 @@ def draw_header(
         outline=(*BORDER, 255),
         width=1,
     )
-    dot_col = lerp_rgb(scenario.accent, WHITE, 0.22)
-    glow_draw.ellipse((pill_x1 + 11, pill_y1 + 9, pill_x1 + 21, pill_y1 + 19), fill=rgba(scenario.accent, 195))
+    dot_col = ACCENT_LT
+    glow_draw.ellipse((pill_x1 + 11, pill_y1 + 9, pill_x1 + 21, pill_y1 + 19), fill=rgba(ACCENT, 150))
     draw.ellipse((pill_x1 + 12, pill_y1 + 10, pill_x1 + 20, pill_y1 + 18), fill=(*dot_col, 255))
     draw.text(
         (pill_x1 + 28, (pill_y1 + pill_y2) / 2),
@@ -1176,7 +1189,7 @@ def draw_header(
         anchor="lm",
     )
 
-    # Sub-row: 4 Scenario Tabs (y = 72..112)
+    # Sub-row: 4 Scenario Tabs (y = 72..112) — unified calm slate + single ice-blue active highlight
     tab_y1, tab_y2 = 72.0, 112.0
     tab_h = tab_y2 - tab_y1
     gap = 16.0
@@ -1189,15 +1202,15 @@ def draw_header(
         is_active = sc.idx == scenario.idx
 
         if is_active:
-            bg_col = lerp_rgb(sc.accent_bg, sc.accent, 0.14)
-            bd_col = lerp_rgb(sc.accent, WHITE, 0.12)
+            bg_col = rgb("#161e2b")
+            bd_col = ACCENT
             txt_col = TXT
-            dot_c = lerp_rgb(sc.accent, WHITE, 0.2)
+            dot_c = ACCENT_LT
             glow_draw.rounded_rectangle(
                 (x1, tab_y1, x2, tab_y2),
                 radius=10,
-                outline=rgba(sc.accent, 175),
-                width=4,
+                outline=rgba(ACCENT, 115),
+                width=3,
             )
             draw.rounded_rectangle(
                 (x1, tab_y1, x2, tab_y2),
@@ -1214,22 +1227,22 @@ def draw_header(
             draw.rounded_rectangle(
                 (bar_x1, bar_y1, bar_x2, bar_y2),
                 radius=2,
-                fill=(*lerp_rgb(BG, sc.accent_bd, 0.6), 255),
+                fill=(*rgb("#222d3d"), 255),
             )
             fill_x2 = bar_x1 + max(4.0, (bar_x2 - bar_x1) * max(0.0, min(1.0, scenario_progress)))
             draw.rounded_rectangle(
                 (bar_x1, bar_y1, fill_x2, bar_y2),
                 radius=2,
-                fill=(*lerp_rgb(sc.accent, WHITE, 0.18), 255),
+                fill=(*ACCENT_LT, 255),
             )
-            tag_fg = sc.accent_lt
-            tag_bg = lerp_rgb(BG, sc.accent_bg, 0.9)
-            tag_bd = sc.accent
+            tag_fg = ACCENT_LT
+            tag_bg = rgb("#121a26")
+            tag_bd = ACCENT_BD
         else:
             bg_col = SUBCARD
             bd_col = BORDER_SUB
             txt_col = TXT_MUTED
-            dot_c = lerp_rgb(BG, sc.accent, 0.42)
+            dot_c = rgb("#3a4454")
             draw.rounded_rectangle(
                 (x1, tab_y1, x2, tab_y2),
                 radius=10,
@@ -1237,9 +1250,9 @@ def draw_header(
                 outline=(*bd_col, 255),
                 width=1,
             )
-            tag_fg = lerp_rgb(BG, sc.accent, 0.45)
-            tag_bg = lerp_rgb(BG, sc.accent_bg, 0.35)
-            tag_bd = lerp_rgb(BG, sc.accent_bd, 0.4)
+            tag_fg = TXT_MUTED
+            tag_bg = BG
+            tag_bd = IDLE_BD
 
         cy = tab_y1 + (tab_h - (3.0 if is_active else 0.0)) / 2.0
         draw.ellipse((x1 + 14, cy - 4.5, x1 + 23, cy + 4.5), fill=(*dot_c, 255))
@@ -1280,30 +1293,30 @@ def draw_node_element(
     if spec.kind == "pill":
         rad = (y2 - y1) / 2.0
         if state == "inactive":
-            fill_c = lerp_rgb(BG, spec.fill, 0.48)
-            bd_c = lerp_rgb(BG, spec.accent, 0.46)
-            fg_c = lerp_rgb(BG, spec.pill_fg, 0.52)
-            bw = 2
+            fill_c = SUBCARD
+            bd_c = IDLE_BD
+            fg_c = TXT_MUTED
+            bw = 1
         elif state == "visited":
-            fill_c = lerp_rgb(BG, spec.fill, 0.85)
-            bd_c = lerp_rgb(BG, spec.accent, 0.84)
-            fg_c = lerp_rgb(BG, spec.pill_fg, 0.90)
+            fill_c = rgb("#161f2d")
+            bd_c = TRAIL
+            fg_c = SLATE_LT
             bw = 2
         else:
-            fill_c = lerp_rgb(spec.fill, spec.accent, 0.22 + 0.06 * pulse)
-            bd_c = lerp_rgb(spec.accent, WHITE, 0.22)
-            fg_c = WHITE if spec.id == "start" else lerp_rgb(spec.pill_fg, WHITE, 0.22)
-            bw = 3
+            fill_c = lerp_rgb(spec.fill, spec.accent, 0.18 + 0.05 * pulse)
+            bd_c = lerp_rgb(spec.accent, WHITE, 0.20)
+            fg_c = WHITE if spec.id == "start" else lerp_rgb(spec.pill_fg, WHITE, 0.25)
+            bw = 2
             glow_draw.rounded_rectangle(
                 (x1 - 2, y1 - 2, x2 + 2, y2 + 2),
                 radius=rad + 2,
-                outline=rgba(spec.accent, int(190 + 60 * pulse)),
-                width=8,
+                outline=rgba(spec.accent, int(155 + 45 * pulse)),
+                width=7,
             )
             glow_draw.rounded_rectangle(
                 (x1, y1, x2, y2),
                 radius=rad,
-                fill=rgba(spec.accent, int(55 + 30 * pulse)),
+                fill=rgba(spec.accent, int(40 + 20 * pulse)),
             )
 
         draw.rounded_rectangle((x1, y1, x2, y2), radius=rad, fill=(*fill_c, 255), outline=(*bd_c, 255), width=bw)
@@ -1311,51 +1324,51 @@ def draw_node_element(
         draw.text(((x1 + x2) / 2.0, (y1 + y2) / 2.0), spec.title, font=fonts.get("bold", fsize), fill=(*fg_c, 255), anchor="mm")
         return
 
-    # Standard 7-node card
+    # Standard 7-node card — calm neutral monochrome when idle, clean trail when visited, luminous focus when active
     if state == "inactive":
-        fill_c = lerp_rgb(BG, spec.fill, 0.52)
-        bd_c = lerp_rgb(BG, spec.accent, 0.45)
-        stripe_c = lerp_rgb(BG, spec.accent, 0.46)
-        title_c = lerp_rgb(BG, TXT, 0.50)
-        id_c = lerp_rgb(BG, spec.accent, 0.48)
-        body_c = lerp_rgb(BG, TXT_SEC, 0.48)
-        bfg = lerp_rgb(BG, spec.badge_fg, 0.48)
-        bbg = lerp_rgb(BG, spec.badge_bg, 0.46)
-        bbd = lerp_rgb(BG, spec.badge_bd, 0.46)
-        bw = 2
+        fill_c = SUBCARD
+        bd_c = IDLE_BD
+        stripe_c = IDLE_STRIPE
+        title_c = rgb("#8c96a5")
+        id_c = rgb("#646f7e")
+        body_c = rgb("#6b7585")
+        bfg = IDLE_BADGE_FG
+        bbg = IDLE_BADGE_BG
+        bbd = IDLE_BADGE_BD
+        bw = 1
     elif state == "visited":
-        fill_c = lerp_rgb(BG, spec.fill, 0.90)
-        bd_c = lerp_rgb(BG, spec.accent, 0.80)
-        stripe_c = lerp_rgb(BG, spec.accent, 0.85)
-        title_c = lerp_rgb(BG, TXT, 0.88)
-        id_c = lerp_rgb(BG, spec.accent, 0.86)
-        body_c = lerp_rgb(BG, TXT_SEC, 0.84)
-        bfg = lerp_rgb(BG, spec.badge_fg, 0.86)
-        bbg = lerp_rgb(BG, spec.badge_bg, 0.86)
-        bbd = lerp_rgb(BG, spec.badge_bd, 0.86)
+        fill_c = rgb("#161d28")
+        bd_c = TRAIL
+        stripe_c = lerp_rgb(TRAIL, spec.accent, 0.35)
+        title_c = rgb("#d5dde8")
+        id_c = lerp_rgb(TRAIL, ACCENT_LT, 0.45)
+        body_c = TXT_SEC
+        bfg = SLATE_LT
+        bbg = rgb("#1a2332")
+        bbd = rgb("#324966")
         bw = 2
     else:  # active
-        fill_c = lerp_rgb(spec.fill, spec.accent, 0.11 + 0.04 * pulse)
-        bd_c = lerp_rgb(spec.accent, WHITE, 0.24)
-        stripe_c = lerp_rgb(spec.accent, WHITE, 0.18)
+        fill_c = lerp_rgb(PANEL, spec.accent, 0.09 + 0.03 * pulse)
+        bd_c = lerp_rgb(spec.accent, WHITE, 0.25)
+        stripe_c = lerp_rgb(spec.accent, WHITE, 0.20)
         title_c = WHITE
-        id_c = lerp_rgb(spec.accent, WHITE, 0.16)
-        body_c = lerp_rgb(TXT_SEC, TXT, 0.45)
-        bfg = lerp_rgb(spec.badge_fg, WHITE, 0.18)
-        bbg = lerp_rgb(spec.badge_bg, spec.accent, 0.22)
-        bbd = lerp_rgb(spec.accent, WHITE, 0.15)
-        bw = 3
-        # Outer luminous halo on glow layer
+        id_c = lerp_rgb(spec.accent, WHITE, 0.24)
+        body_c = lerp_rgb(TXT_SEC, TXT, 0.55)
+        bfg = lerp_rgb(spec.badge_fg, WHITE, 0.20)
+        bbg = lerp_rgb(PANEL, spec.accent, 0.16)
+        bbd = lerp_rgb(spec.accent, WHITE, 0.10)
+        bw = 2
+        # Soft restrained luminous halo on glow layer
         glow_draw.rounded_rectangle(
             (x1 - 2, y1 - 2, x2 + 2, y2 + 2),
             radius=14,
-            outline=rgba(spec.accent, int(185 + 65 * pulse)),
-            width=9,
+            outline=rgba(spec.accent, int(150 + 50 * pulse)),
+            width=7,
         )
         glow_draw.rounded_rectangle(
             (x1, y1, x2, y2),
             radius=12,
-            fill=rgba(spec.accent, int(38 + 20 * pulse)),
+            fill=rgba(spec.accent, int(26 + 14 * pulse)),
         )
 
     draw.rounded_rectangle((x1, y1, x2, y2), radius=12, fill=(*fill_c, 255), outline=(*bd_c, 255), width=bw)
@@ -1431,11 +1444,10 @@ def draw_edges_and_packet(
                 glow_draw.line(list(es.pts), fill=rgba(es.color, 165), width=7, joint="curve")
                 draw_polyline(draw, es.pts, (*bright_c, 255), width=3.2, dashed=es.dashed, with_arrow=True)
         elif eid in visited_edges:
-            vis_c = lerp_rgb(BG, es.color, 0.80)
-            draw_polyline(draw, es.pts, (*vis_c, 255), width=2.7, dashed=es.dashed, with_arrow=True)
+            vis_c = lerp_rgb(TRAIL, es.color, 0.35)
+            draw_polyline(draw, es.pts, (*vis_c, 255), width=2.5, dashed=es.dashed, with_arrow=True)
         else:
-            dim_c = lerp_rgb(BG, es.color, 0.40)
-            draw_polyline(draw, es.pts, (*dim_c, 255), width=2.2, dashed=es.dashed, with_arrow=True)
+            draw_polyline(draw, es.pts, (*IDLE_LINE, 255), width=1.9, dashed=es.dashed, with_arrow=True)
 
     # 2. Draw glowing traveling packet + comet trail BEHIND edge condition pills so pill text stays 100% legible
     if active_edge_id and packet_progress is not None:
@@ -1487,19 +1499,18 @@ def draw_hud(
 ) -> None:
     x1, y1, x2, y2 = 52.0, 760.0, 1548.0, 866.0
 
-    # Subtle outer accent glow on HUD card
-    glow_draw.rounded_rectangle((x1, y1, x2, y2), radius=12, outline=rgba(scenario.accent, 95), width=4)
+    # Clean neutral dark HUD panel (zero neon outer glow)
     draw.rounded_rectangle(
         (x1, y1, x2, y2),
         radius=12,
         fill=(*SUBCARD, 255),
-        outline=(*lerp_rgb(BORDER, scenario.accent, 0.45), 255),
-        width=2,
+        outline=(*BORDER, 255),
+        width=1,
     )
-    # Left accent stripe
-    draw.rounded_rectangle((x1 + 3, y1 + 12, x1 + 8, y2 - 12), radius=3, fill=(*scenario.accent, 255))
+    # Subtle left accent stripe
+    draw.rounded_rectangle((x1 + 3, y1 + 12, x1 + 7, y2 - 12), radius=2, fill=(*ACCENT, 255))
 
-    # Row 1 (Left): query_id badge + real query text
+    # Row 1 (Left): neutral query_id badge + real query text
     qid_font = fonts.get("mono_bold", 11.8)
     bw = draw_badge(
         draw,
@@ -1507,9 +1518,9 @@ def draw_hud(
         y1 + 16,
         scenario.query_id,
         qid_font,
-        scenario.accent_lt,
-        scenario.accent_bg,
-        scenario.accent_bd,
+        SLATE_LT,
+        IDLE_BADGE_BG,
+        BORDER,
         pad_x=9,
         pad_y=4.5,
     )
@@ -1524,9 +1535,9 @@ def draw_hud(
     # Row 2 (Left): active step tag + real live telemetry readout
     tag_text = ("▶ " if is_edge_phase else "● ") + step.step_tag
     tag_font = fonts.get("mono_bold", 11.2)
-    tag_fg = step.outcome_color if step.target_node in ("end_verified", "end_fallback") else scenario.accent_lt
-    tag_bg = lerp_rgb(BG, tag_fg, 0.16)
-    tag_bd = lerp_rgb(BG, tag_fg, 0.55)
+    tag_fg = step.outcome_color if step.target_node in ("end_verified", "end_fallback") else ACCENT_LT
+    tag_bg = lerp_rgb(BG, tag_fg, 0.14)
+    tag_bd = lerp_rgb(BORDER, tag_fg, 0.40)
     tbw = draw_badge(
         draw,
         x1 + 22,
@@ -1543,7 +1554,7 @@ def draw_hud(
         (x1 + 22 + tbw + 12, y1 + 70.5),
         step.hud_msg,
         font=fonts.get("mono", 13.5),
-        fill=(*lerp_rgb(TXT_SEC, TXT, 0.72), 255),
+        fill=(*lerp_rgb(TXT_SEC, TXT, 0.65), 255),
         anchor="lm",
     )
 
@@ -1551,11 +1562,16 @@ def draw_hud(
     div_x = 1094.0
     draw.line([(div_x, y1 + 14), (div_x, y2 - 14)], fill=(*BORDER, 255), width=1)
 
-    # Right section: 3 compact fixed-width telemetry cards
+    # Right section: 3 clean neutral telemetry cards (crisp white numbers; subtle semantic tint only on alerts/outcomes)
+    outcome_val_col = (
+        step.outcome_color
+        if step.outcome_color in (EMERALD_LT, EMERALD, AMBER_LT, AMBER, ROSE)
+        else TXT
+    )
     cards = [
-        ("SUB-QUERIES", step.sub_q, PURPLE if step.sub_q == "2" else CYAN),
-        ("DOCS / RERANK", step.docs, step.docs_color if step.docs != "—" else TXT_MUTED),
-        (step.outcome_label, step.outcome_val, step.outcome_color),
+        ("SUB-QUERIES", step.sub_q, TXT),
+        ("DOCS / RERANK", step.docs, ROSE if step.docs == "0 / 50" else (TXT if step.docs != "—" else TXT_MUTED)),
+        (step.outcome_label, step.outcome_val, outcome_val_col),
     ]
     cx = div_x + 16.0
     card_w = 136.0
@@ -1563,13 +1579,11 @@ def draw_hud(
     cy1, cy2 = y1 + 16.0, y2 - 16.0
 
     for label, val, col in cards:
-        bd = lerp_rgb(BORDER_SUB, col, 0.45)
-        bg = lerp_rgb(PANEL, col, 0.08)
         draw.rounded_rectangle(
             (cx, cy1, cx + card_w, cy2),
             radius=9,
-            fill=(*bg, 255),
-            outline=(*bd, 255),
+            fill=(*PANEL, 255),
+            outline=(*BORDER, 255),
             width=1,
         )
         draw.text(
@@ -1579,7 +1593,6 @@ def draw_hud(
             fill=(*TXT_MUTED, 255),
             anchor="mm",
         )
-        # Auto-fit slightly longer outcome strings cleanly
         val_font = fonts.get("mono_bold", 15.5 if len(val) <= 8 else 13.0)
         draw.text(
             (cx + card_w / 2.0, cy1 + 49),

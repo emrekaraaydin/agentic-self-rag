@@ -248,10 +248,10 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
         fill=TXT_SEC,
     )
 
-    # Top-right architecture pills
-    draw_badge(draw, 1285, 50, "7 Live Nodes · Bounded Cycles", fonts.get("medium", 12), CYAN, CYAN_BG, CYAN_BD)
+    # Top-right architecture pill (neutral dark)
+    draw_badge(draw, 1285, 50, "7 Live Nodes · Bounded Cycles", fonts.get("medium", 12), SLATE_LT, PANEL, BORDER)
 
-    # Helper to draw a node card
+    # Helper to draw a node card (clean monochrome slate + subtle left bar)
     def draw_node(
         x1: float,
         y1: float,
@@ -260,29 +260,28 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
         title: str,
         node_id: str,
         lines: Sequence[str],
-        accent: Tuple[int, int, int],
+        accent: Tuple[int, int, int] = rgb("#60a5fa"),
         fill: Tuple[int, int, int] = PANEL,
         badge: str = "",
-        badge_fg: Tuple[int, int, int] = CYAN,
-        badge_bg: Tuple[int, int, int] = CYAN_BG,
-        badge_bd: Tuple[int, int, int] = CYAN_BD,
+        badge_fg: Tuple[int, int, int] = SLATE_LT,
+        badge_bg: Tuple[int, int, int] = SUBCARD,
+        badge_bd: Tuple[int, int, int] = BORDER,
     ) -> None:
-        # Card background & colored top bar
         draw.rounded_rectangle(
             (S(x1), S(y1), S(x2), S(y2)),
             radius=S(12),
             fill=fill,
-            outline=accent,
-            width=S(1.8),
+            outline=BORDER,
+            width=S(1.5),
         )
-        # Left accent stripe
+        # Subtle left accent stripe
         draw.rounded_rectangle(
             (S(x1 + 3), S(y1 + 12), S(x1 + 7.5), S(y2 - 12)),
             radius=S(2.5),
             fill=accent,
         )
         draw.text((S(x1 + 20), S(y1 + 16)), title, font=fonts.get("bold", 16), fill=TXT)
-        draw.text((S(x1 + 20), S(y1 + 39)), node_id, font=fonts.get("mono", 11.5), fill=accent)
+        draw.text((S(x1 + 20), S(y1 + 39)), node_id, font=fonts.get("mono", 11.5), fill=rgb("#93c5fd") if accent == rgb("#60a5fa") else accent)
         if badge:
             tw, _ = text_size(draw, badge, fonts.get("mono_bold", 10.5))
             draw_badge(
@@ -302,14 +301,26 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
             draw.text((S(x1 + 20), S(ly)), ln, font=fonts.get("regular", 12.5), fill=TXT_SEC)
             ly += 20
 
+    ICE = rgb("#60a5fa")
+    ICE_LT = rgb("#93c5fd")
+    MUTED_LINE = rgb("#64748b")
+    SOFT_GREEN = rgb("#34d399")
+    SOFT_GREEN_BG = rgb("#112620")
+    SOFT_GREEN_BD = rgb("#1f5a47")
+    SOFT_AMBER = rgb("#e5a93b")
+    SOFT_AMBER_BD = rgb("#664c1e")
+    SOFT_CORAL = rgb("#e06c75")
+    SOFT_CORAL_BG = rgb("#271619")
+    SOFT_CORAL_BD = rgb("#6b2d34")
+
     # --- Row 1: Main Forward Pipeline (y = 175..335) ---
     # Start Pill
     draw.rounded_rectangle(
         (S(52), S(228), S(178), S(284)),
         radius=S(28),
-        fill=CYAN_BG,
-        outline=CYAN,
-        width=S(2),
+        fill=PANEL,
+        outline=ICE,
+        width=S(1.8),
     )
     draw_text_centered(draw, 115, 256, "User Query", fonts.get("bold", 15), TXT)
 
@@ -323,11 +334,8 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
             "• Pure Extractive Splitter (2–3 queries)",
             "• Preserves citations, 0 hallucinated arts",
         ],
-        accent=PURPLE,
+        accent=ICE,
         badge="3B LoRA #0,#1",
-        badge_fg=PURPLE,
-        badge_bg=PURPLE_BG,
-        badge_bd=PURPLE_BD,
     )
 
     # Node 2: Retrieve
@@ -340,11 +348,8 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
             "• Auto-Catalog soft document filtering",
             "• Concurrent per-sub-query Top-K fetch",
         ],
-        accent=CYAN,
+        accent=ICE,
         badge="Qdrant RRF",
-        badge_fg=CYAN,
-        badge_bg=CYAN_BG,
-        badge_bd=CYAN_BD,
     )
 
     # Node 3: Grade Retrieval
@@ -357,11 +362,8 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
             "• Balanced sub-query slots (Top-8 chunks)",
             "• Min score floor + OOD relevance gate",
         ],
-        accent=CYAN,
+        accent=ICE,
         badge="FlashRank",
-        badge_fg=CYAN,
-        badge_bg=CYAN_BG,
-        badge_bd=CYAN_BD,
     )
 
     # --- Row 2: Generation & Verification (y = 435..595) ---
@@ -375,11 +377,8 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
             "• Or Full 3B: LoRA #3 (llama-server)",
             "• Reading-order context + retry feedback",
         ],
-        accent=EMERALD,
+        accent=ICE,
         badge="7B / 3B #3",
-        badge_fg=EMERALD_LT,
-        badge_bg=EMERALD_BG,
-        badge_bd=EMERALD_BD,
     )
 
     # Node 5: Grade Hallucination
@@ -392,11 +391,8 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
             "• Whole-answer entailment & contradiction",
             "• Detects partial missing multi-part context",
         ],
-        accent=AMBER,
+        accent=ICE,
         badge="NLI 8K",
-        badge_fg=AMBER_LT,
-        badge_bg=AMBER_BG,
-        badge_bd=AMBER_BD,
     )
 
     # Node 6: Reflect Missing Context (Left-middle)
@@ -409,11 +405,8 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
             "• Fast-exit [] when no info is missing",
             "• Retains top-4 docs for merged rerank",
         ],
-        accent=PURPLE,
+        accent=ICE,
         badge="3B LoRA #2",
-        badge_fg=PURPLE,
-        badge_bg=PURPLE_BG,
-        badge_bd=PURPLE_BD,
     )
 
     # Node 7: Fallback (Right-middle)
@@ -426,91 +419,83 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
             "• Safe abstention when",
             "  NLI retries exhaust",
         ],
-        accent=ROSE,
+        accent=SOFT_CORAL,
         fill=SUBCARD,
         badge="Deterministic",
-        badge_fg=ROSE,
-        badge_bg=ROSE_BG,
-        badge_bd=ROSE_BD,
     )
 
     # Terminal Pill: Verified Answer (END)
     draw.rounded_rectangle(
         (S(565), S(682), S(730), S(742)),
         radius=S(30),
-        fill=EMERALD_BG,
-        outline=EMERALD,
-        width=S(2.2),
+        fill=SOFT_GREEN_BG,
+        outline=SOFT_GREEN,
+        width=S(1.8),
     )
-    draw_text_centered(draw, 647.5, 712, "Verified Answer", fonts.get("bold", 15), EMERALD_LT)
+    draw_text_centered(draw, 647.5, 712, "Verified Answer", fonts.get("bold", 15), rgb("#6ee7b7"))
 
     # Terminal Pill: Safe Abstention (END)
     draw.rounded_rectangle(
         (S(1372), S(548), S(1542), S(604)),
         radius=S(28),
-        fill=ROSE_BG,
-        outline=ROSE,
-        width=S(2),
+        fill=SOFT_CORAL_BG,
+        outline=SOFT_CORAL,
+        width=S(1.8),
     )
-    draw_text_centered(draw, 1457, 576, "END (Fallback)", fonts.get("bold", 14), ROSE)
+    draw_text_centered(draw, 1457, 576, "END (Fallback)", fonts.get("bold", 14), SOFT_CORAL)
 
     # --- Directed Edges ---
     ef = fonts.get("medium", 11.5)
 
-    # User Query -> Decompose
-    draw_polyline_arrow(draw, [(178, 256), (220, 256)], CYAN)
-    # Decompose -> Retrieve
-    draw_polyline_arrow(draw, [(520, 256), (575, 256)], CYAN)
-    # Retrieve -> Grade Retrieval
-    draw_polyline_arrow(draw, [(885, 256), (940, 256)], CYAN)
+    # User Query -> Decompose -> Retrieve -> Grade Retrieval -> Generate -> Grade Hallucination (unified clean blue-slate)
+    draw_polyline_arrow(draw, [(178, 256), (220, 256)], ICE)
+    draw_polyline_arrow(draw, [(520, 256), (575, 256)], ICE)
+    draw_polyline_arrow(draw, [(885, 256), (940, 256)], ICE)
 
-    # Grade Retrieval -> Generate (relevant >= 1)
-    draw_polyline_arrow(draw, [(1097.5, 334), (1097.5, 440)], EMERALD)
-    draw_edge_pill(draw, 1097.5, 386, "relevant docs >= 1", ef, EMERALD_LT, EMERALD_BD)
+    draw_polyline_arrow(draw, [(1097.5, 334), (1097.5, 440)], ICE)
+    draw_edge_pill(draw, 1097.5, 386, "relevant docs >= 1", ef, SLATE_LT, BORDER)
 
-    # Grade Retrieval -> Fallback (0 docs passed -> instant deterministic cutoff)
-    draw_polyline_arrow(draw, [(1255, 256), (1426.5, 256), (1426.5, 300)], ROSE)
-    draw_edge_pill(draw, 1384, 256, "0 passed (OOD)", ef, ROSE, ROSE_BD)
+    draw_polyline_arrow(draw, [(1255, 256), (1426.5, 256), (1426.5, 300)], SOFT_CORAL)
+    draw_edge_pill(draw, 1384, 256, "0 passed (OOD)", ef, SOFT_CORAL, SOFT_CORAL_BD)
 
-    # Generate -> Grade Hallucination
-    draw_polyline_arrow(draw, [(940, 502), (825, 502)], EMERALD)
+    draw_polyline_arrow(draw, [(940, 502), (825, 502)], ICE)
 
     # Grade Hallucination -> Generate (Hallucination retry < 2)
-    draw_polyline_arrow(draw, [(825, 558), (940, 558)], AMBER, dashed=True)
-    draw_edge_pill(draw, 882.5, 580, "retry < 2", ef, AMBER_LT, AMBER_BD)
+    draw_polyline_arrow(draw, [(825, 558), (940, 558)], SOFT_AMBER, dashed=True)
+    draw_edge_pill(draw, 882.5, 580, "retry < 2", ef, SOFT_AMBER, SOFT_AMBER_BD)
 
     # Grade Hallucination -> Verified Answer (grounded / clean refusal)
-    draw_polyline_arrow(draw, [(647.5, 596), (647.5, 682)], EMERALD)
-    draw_edge_pill(draw, 647.5, 638, "grounded / clean refusal", ef, EMERALD_LT, EMERALD_BD)
+    draw_polyline_arrow(draw, [(647.5, 596), (647.5, 682)], SOFT_GREEN)
+    draw_edge_pill(draw, 647.5, 638, "grounded / clean refusal", ef, rgb("#6ee7b7"), SOFT_GREEN_BD)
 
     # Grade Hallucination -> Fallback (retries exhausted, cleanly left of END pill)
     draw_polyline_arrow(
         draw,
         [(775, 596), (775, 650), (1336, 650), (1336, 456)],
-        ROSE,
+        SOFT_CORAL,
         dashed=True,
     )
-    draw_edge_pill(draw, 1090, 650, "hallucination retries exhausted (cap = 2)", ef, ROSE, ROSE_BD)
+    draw_edge_pill(draw, 1090, 650, "hallucination retries exhausted (cap = 2)", ef, SOFT_CORAL, SOFT_CORAL_BD)
 
     # Fallback -> END
-    draw_polyline_arrow(draw, [(1457, 456), (1457, 548)], ROSE)
+    draw_polyline_arrow(draw, [(1457, 456), (1457, 548)], SOFT_CORAL)
 
     # Grade Hallucination -> Reflect (missing context & reflect < 1)
-    draw_polyline_arrow(draw, [(470, 502), (390, 502)], PURPLE)
-    draw_edge_pill(draw, 430, 476, "missing info", ef, PURPLE, PURPLE_BD)
+    draw_polyline_arrow(draw, [(470, 502), (390, 502)], ICE)
+    draw_edge_pill(draw, 430, 476, "missing info", ef, ICE_LT, BORDER)
 
     # Reflect -> Grade Hallucination (fast-exit [])
-    draw_polyline_arrow(draw, [(390, 558), (470, 558)], TXT_SEC, dashed=True)
+    draw_polyline_arrow(draw, [(390, 558), (470, 558)], MUTED_LINE, dashed=True)
     draw_edge_pill(draw, 430, 580, "empty []", ef, TXT_SEC, BORDER)
 
     # Reflect -> Retrieve (follow-up search loop up and over)
     draw_polyline_arrow(
         draw,
         [(185, 440), (185, 386), (730, 386), (730, 334)],
-        PURPLE,
+        ICE,
         dashed=True,
     )
-    draw_edge_pill(draw, 455, 386, "targeted follow-up queries (budget = 1)", ef, PURPLE, PURPLE_BD)
+    draw_edge_pill(draw, 455, 386, "targeted follow-up queries (budget = 1)", ef, ICE_LT, BORDER)
 
     # --- Bottom Legend / Shared Multi-LoRA Serving Strip ---
     draw.rounded_rectangle(
@@ -535,7 +520,7 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
 
     # Legend dots on right of bottom strip
     lx = 1196
-    for label, col in [("Main Flow", EMERALD), ("Multi-LoRA", PURPLE), ("Retry Loop", AMBER), ("Fallback", ROSE)]:
+    for label, col in [("Main Flow", ICE), ("Verified", SOFT_GREEN), ("NLI Retry", SOFT_AMBER), ("Fallback", SOFT_CORAL)]:
         draw.ellipse((S(lx), S(803), S(lx + 10), S(813)), fill=col)
         draw.text((S(lx + 16), S(799)), label, font=fonts.get("medium", 11.5), fill=TXT_SEC)
         lx += 86
