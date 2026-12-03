@@ -585,56 +585,44 @@ def build_benchmark_chart(fonts: Fonts) -> Path:
         tw, _ = text_size(draw, label, fonts.get("medium", 13.5))
         lx += tw + 56
 
-    # Top KPI Strip (4 compact cards, y = 148..236)
+    # Top KPI Strip (4 compact neutral dark cards, y = 148..236)
     kpis = [
         (
             "Hallucination / Errors (n=50)",
             f"{hybrid['overall_wrong_pct']:.1f}%",
             f"vs {naive['overall_wrong_pct']:.1f}% Naive (-58.3%)",
-            EMERALD_LT,
-            EMERALD_BG,
-            EMERALD_BD,
         ),
         (
             "Precision When Answering",
             f"{hybrid['precision_useful_when_answered_pct']:.1f}%",
             f"vs {naive['precision_useful_when_answered_pct']:.1f}% Naive (+17.7 pp)",
-            EMERALD_LT,
-            EMERALD_BG,
-            EMERALD_BD,
         ),
         (
             "Cross-Doc Multi-Hop (n=8)",
             "75% · 0W",
             "vs Naive 25% (4W) · Full 3B 25% (4W)",
-            CYAN,
-            CYAN_BG,
-            CYAN_BD,
         ),
         (
             "Zero-Shot Retrieval Dual-Hit",
             "100% (8/8)",
             "vs Naive 62.5% (5/8) · Target Hit 42/42",
-            PURPLE,
-            PURPLE_BG,
-            PURPLE_BD,
         ),
     ]
     kw = 356.0
     kgap = 24.0
-    for i, (k_title, k_val, k_sub, fg, bg, bd) in enumerate(kpis):
+    for i, (k_title, k_val, k_sub) in enumerate(kpis):
         x1 = 52.0 + i * (kw + kgap)
         y1 = 148.0
         draw.rounded_rectangle(
             (S(x1), S(y1), S(x1 + kw), S(y1 + 88)),
             radius=S(12),
-            fill=bg,
-            outline=bd,
+            fill=PANEL,
+            outline=BORDER,
             width=S(1.4),
         )
         draw.text((S(x1 + 18), S(y1 + 12)), k_title, font=fonts.get("medium", 12), fill=TXT_SEC)
-        draw.text((S(x1 + 18), S(y1 + 33)), k_val, font=fonts.get("bold", 24), fill=fg)
-        draw.text((S(x1 + 18), S(y1 + 65)), k_sub, font=fonts.get("regular", 11.5), fill=TXT_SEC)
+        draw.text((S(x1 + 18), S(y1 + 33)), k_val, font=fonts.get("bold", 24), fill=TXT)
+        draw.text((S(x1 + 18), S(y1 + 65)), k_sub, font=fonts.get("regular", 11.5), fill=TXT_MUTED)
 
     # -----------------------------------------------------------------------
     # Left Panel: Headline Metrics Grouped Bars (x = 52..786, y = 258..768)
