@@ -10,7 +10,6 @@ from config.settings import (
     FLASHRANK_CACHE_DIR,
     RERANK_DEFAULT_THRESHOLD,
     RERANK_MIN_DOCS,
-    RERANK_REWRITE_THRESHOLD,
     RERANK_TOP_N,
 )
 from src.indexing.catalog import get_doc_title_map, load_catalog
@@ -124,11 +123,8 @@ async def grade_retrieval_node(state: GraphState) -> Dict[str, Any]:
     documents: List[Document] = state.get("documents", [])
     sub_query_documents: Dict[str, List[Document]] = state.get("sub_query_documents") or {}
     retained_documents: List[Document] = state.get("retained_documents") or []
-    rewrite_retry_count: int = state.get("query_rewrite_retry_count", 0)
 
-    active_threshold: float = (
-        RERANK_REWRITE_THRESHOLD if rewrite_retry_count > 0 else RERANK_DEFAULT_THRESHOLD
-    )
+    active_threshold: float = RERANK_DEFAULT_THRESHOLD
 
     if not documents and not retained_documents:
         logger.warning("No input documents to grade.")

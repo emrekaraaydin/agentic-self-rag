@@ -1,4 +1,4 @@
-"""Ollama chat model clients and LCEL chain factories for planning, rewriting, synthesis, and reflection."""
+"""Ollama chat model clients and LCEL chain factories for planning, synthesis, and reflection."""
 
 import logging
 from typing import Any, Dict
@@ -12,7 +12,6 @@ from src.prompts.system_prompts import (
     DECOMPOSER_SYSTEM_PROMPT,
     GENERATOR_SYSTEM_PROMPT,
     REFLECTION_SYSTEM_PROMPT,
-    REWRITER_SYSTEM_PROMPT,
 )
 
 logger = logging.getLogger(__name__)
@@ -30,17 +29,6 @@ def get_base_llm() -> ChatOllama:
     )
 
 
-def get_base_slm() -> ChatOllama:
-    """Return the lightweight ChatOllama SLM client used for query rewriting."""
-    return ChatOllama(
-        model=settings.SLM_MODEL,
-        base_url=settings.OLLAMA_BASE_URL,
-        temperature=settings.SLM_MIN_TEMPERATURE,
-        num_ctx=settings.SLM_NUM_CTX,
-        client_kwargs={"timeout": settings.REQUEST_TIMEOUT},
-    )
-
-
 # --- LCEL Runnable Chains ---
 # Note: Hallucination verification runs locally via ModernBERT-large-nli in src/nodes/grade_hallucination_node.py.
 def create_generator_chain() -> RunnableSerializable[Dict[str, Any], str]:
@@ -53,18 +41,6 @@ def create_generator_chain() -> RunnableSerializable[Dict[str, Any], str]:
         ]
     )
     return prompt | llm | StrOutputParser()
-
-
-def create_query_rewriter_chain() -> RunnableSerializable[Dict[str, Any],str]:
-    """Create the SLM-based query simplification and rewriting chain."""
-    slm = get_base_slm()
-    prompt = ChatPromptTemplate.from_messages(
-        [
-            ("system", REWRITER_SYSTEM_PROMPT),
-            ("human", "User question:\n\n{question}"),
-        ]
-    )
-    return prompt | slm | StrOutputParser()
 
 
 def get_decomposer_llm() -> ChatOllama:

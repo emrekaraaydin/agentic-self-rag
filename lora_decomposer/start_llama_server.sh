@@ -8,7 +8,12 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-BASE_GGUF="${BASE_GGUF:-<USER_HOME>/.ollama/models/blobs/sha256-5ee4f07cdb9beadbbb293e85803c569b01bd37ed059d2715faa7bb405f31caa6}"
+BASE_GGUF="${BASE_GGUF:-}"
+if [[ -z "${BASE_GGUF}" ]]; then
+  echo "Error: Set BASE_GGUF=/path/to/qwen2.5-3b-instruct-q4_k_m.gguf before running this script." >&2
+  exit 1
+fi
+LLAMA_SERVER_BIN="${LLAMA_SERVER_BIN:-$(command -v llama-server || echo /opt/homebrew/bin/llama-server)}"
 ROUTER_LORA="${ROUTER_LORA:-${SCRIPT_DIR}/outputs_router/crag_decomposer_router_3b_r16.gguf}"
 SPLITTER_LORA="${SPLITTER_LORA:-${SCRIPT_DIR}/outputs_splitter/crag_decomposer_splitter_3b_r16.gguf}"
 REFLECTOR_LORA="${REFLECTOR_LORA:-${SCRIPT_DIR}/outputs_reflector/crag_reflector_3b_r16.gguf}"
@@ -21,7 +26,7 @@ PORT="${LLAMA_SERVER_PORT:-8081}"
 CTX_SIZE="${LLAMA_SERVER_CTX:-8192}"
 PARALLEL_SLOTS="${LLAMA_SERVER_NP:-1}"
 
-exec /opt/homebrew/bin/llama-server \
+exec "${LLAMA_SERVER_BIN}" \
   -m "${BASE_GGUF}" \
   --lora "${LORA_ARG}" \
   --lora-init-without-apply \

@@ -1,6 +1,6 @@
 # CRAG `decompose_query_node` — 3 Katmanlı Veri Fabrikası + Modüler 3B LoRA Kıyaslama Raporu
 
-Bu rapor, 3 katmanlı çok-ajanlı sentetik veri fabrikası (`inherit` Orkestratör → `flash` Araştırmacı/Skill Tasarımcısı/Hakemler → `4 × lightweight_worker` Paralel İşçiler) ile eğitilen **`29.9 MB`** modüler LoRA adaptörünün (`crag-decomposer-3b-lora`, taban: `qwen2.5:3b-instruct`), mevcut CRAG projesindeki **`qwen2.5:7b-instruct`** ve **ham `qwen2.5:3b-instruct`** ile **kör (blind) node-seviyesi (`n=40`)** ve **canlı uçtan uca CRAG v3 (`n=5` `cross_doc_multi_hop`)** kıyaslamasını özetler.
+Bu rapor, 3 katmanlı çok-ajanlı sentetik veri fabrikası (Orkestratör → Araştırmacı/Hakemler → 4 Paralel İşçi) ile eğitilen **`29.9 MB`** modüler LoRA adaptörünün (`crag-decomposer-3b-lora`, taban: `qwen2.5:3b-instruct`), mevcut CRAG projesindeki **`qwen2.5:7b-instruct`** ve **ham `qwen2.5:3b-instruct`** ile **kör (blind) node-seviyesi (`n=40`)** ve **canlı uçtan uca CRAG v3 (`n=5` `cross_doc_multi_hop`)** kıyaslamasını özetler.
 
 ---
 
@@ -16,10 +16,10 @@ Bu rapor, 3 katmanlı çok-ajanlı sentetik veri fabrikası (`inherit` Orkestrat
 
 ## 2. 3 Katmanlı Veri Fabrikası & Telemetri
 
-Blind test bütünlüğü için Katman 2 (Domain/Skill Tasarımcısı) ve Katman 3 (`4 × lightweight_worker` İşçiler) fiziksel sandbox ile `golden_dataset_100.json` ve `golden_dataset_30_v3.json` dosyalarından tamamen izole edildi. 6 PDF'ten yapısal özetler **0 LLM token** ile (`PyMuPDF`) çıkarıldı.
+Blind test bütünlüğü için Katman 2 (Domain/Skill Tasarımcısı) ve Katman 3 (4 Paralel İşçi) fiziksel sandbox ile `golden_dataset_100.json` ve `golden_dataset_30_v3.json` dosyalarından tamamen izole edildi. 6 PDF'ten yapısal özetler **0 LLM token** ile (`PyMuPDF`) çıkarıldı.
 
 ### Veri Hunisi
-1. **Ham Üretim (`4 × lightweight_worker`, ~1.5 dk):** `540` satır (4 uzmanlık dilimi + ~%20 corpus-dışı genel alan)
+1. **Ham Üretim (4 paralel işçi, ~1.5 dk):** `540` satır (4 uzmanlık dilimi + ~%20 corpus-dışı genel alan)
 2. **Aşama 1 — Deterministik Şema + Blind Test Dekontaminasyonu (0 LLM token):** `540 → 533` (`0` şema/kanun hatası, `6` blind-test benzeri + `1` yakın kopya elendi)
 3. **Aşama 2 — 2 Paralel `flash` Rubrik Hakemi:** `533 → 479` altın satır
    * Hakem A (`false` satırları): `259 → 255` (`4` ince çok-parçalı/atıf hatası elendi)
@@ -32,10 +32,10 @@ Blind test bütünlüğü için Katman 2 (Domain/Skill Tasarımcısı) ve Katman
 | :--- | :--- | :---: | :---: | :---: | :---: |
 | Katman 2 — LoRA/Ollama Araştırmacı (`skill-researcher`) | `flash` | 16 | 119,435 | 1,073,473 | 19,617 |
 | Katman 2 — Domain & Veri Skill Tasarımcısı | `flash` | 10 | 88,187 | 485,231 | 30,276 |
-| Katman 3 — İşçi 1 (Tekil & Dolaylı) | `lightweight_worker` | 13 | 52,462 | 180,969 | 15,241 |
-| Katman 3 — İşçi 2 (Tuzak Tekil & OOD) | `lightweight_worker` | 26 | 98,789 | 808,510 | 20,186 |
-| Katman 3 — İşçi 3 (Çapraz-Doküman 2'li/3'lü) | `lightweight_worker` | 12 | 60,486 | 238,451 | 19,598 |
-| Katman 3 — İşçi 4 (Doküman-İçi Multi-Hop) | `lightweight_worker` | 8 | 48,134 | 134,577 | 17,935 |
+| Katman 3 — İşçi 1 (Tekil & Dolaylı) | Worker LLM | 13 | 52,462 | 180,969 | 15,241 |
+| Katman 3 — İşçi 2 (Tuzak Tekil & OOD) | Worker LLM | 26 | 98,789 | 808,510 | 20,186 |
+| Katman 3 — İşçi 3 (Çapraz-Doküman 2'li/3'lü) | Worker LLM | 12 | 60,486 | 238,451 | 19,598 |
+| Katman 3 — İşçi 4 (Doküman-İçi Multi-Hop) | Worker LLM | 8 | 48,134 | 134,577 | 17,935 |
 | Katman 2 — Hakem A (`is_multi_part=false`) | `flash` | 15 | 106,426 | 904,195 | 19,467 |
 | Katman 2 — Hakem B (`is_multi_part=true`) | `flash` | 12 | 112,306 | 799,269 | 38,699 |
 | **Toplam Alt-Ajanlar** | — | **112** | **686,225** | **4,624,675** | **181,019** |
@@ -241,7 +241,7 @@ Aynı `v4b_frozen_contexts_v15_30.json` bağlamları üzerinde ham `qwen2.5:3b-i
 
 Çok parçalı sorularda ilk aramada kaçan maddeleri yalnızca eksik kısma odaklanarak kurtarmak (`reflect_missing_context_node.py`) ve sahte tetiklemelerde gereksiz 2. aramayı `[]` döndürerek durdurmak için **Adaptör 3 (`crag_reflector_3b_r16.gguf`, `59.9 MB` F16, `504` tensör)** geliştirildi.
 
-* **3 Katmanlı Hava-Boşluklu Veri Fabrikası (`<external_dataset_path>`):** `473` ham satır → deterministik doğrulama + `golden_dataset_100.json` sızıntı denetimi (`0` birebir, maks. Jaccard `0.500`, medyan Jaccard `0.208`, medyan 4-gram `0.059`) + paralel semantik hakemler (`Judge A/B` + `W4b` onarım) → **`414` altın satır** (`367` korpus + `47` genel OOD; **`363` train / `51` val** katmanlı: `65` boş `[]`, `243` tekli, `106` ikili).
+* **3 Katmanlı Hava-Boşluklu Veri Fabrikası:** `473` ham satır → deterministik doğrulama + `golden_dataset_100.json` sızıntı denetimi (`0` birebir, maks. Jaccard `0.500`, medyan Jaccard `0.208`, medyan 4-gram `0.059`) + paralel semantik hakemler (`Judge A/B` + `W4b` onarım) → **`414` altın satır** (`367` korpus + `47` genel OOD; **`363` train / `51` val** katmanlı: `65` boş `[]`, `243` tekli, `106` ikili).
 * **Colab Eğitimi (`NVIDIA L4`, native `bfloat16`):** `r=16, alpha=16, 36/36` katman (`q/k/v/o/gate/up/down`), `3` epoch, **`377.5 sn` (`6.3 dk`)**, Peak VRAM `9.24 GB`, `val_loss: 2.34155 → 0.29673` (`update=66`). Eğitim-sonrası dahili 10 örneklik grammar-kısıtsız smoke test (`smoke_test_val10.json`): Geçerli JSON `0/10 → 10/10`, boş/dolu ayrımı `0/10 → 10/10`, tam sayı `0/10 → 10/10`.
 * **Grafik & Non-Breaking Entegrasyon:** `start_llama_server.sh` 3 adaptörle (`id=0` Router, `id=1` Splitter, `id=2` Reflector) güncellendi; `llama_client.py` (`invoke_reflector_lora`), `reflect_missing_context_node.py` (`REFLECTOR_BACKEND=llama_server` opsiyonel; varsayılan `ollama` korundu), `routing.py` (`route_after_reflection`) ve `graph.py` eklendi. Reflector bilinçli olarak `[]` döndürdüğünde gereksiz 2. aramayı atlayıp doğrudan NLI doğrulamasına geçen kenar eklendi (`pytest tests/test_routing.py`: **`12/12 PASSED`**; 3-adaptör izolasyon kontrolü: **PASS**).
 
@@ -381,8 +381,8 @@ Veri & sonuç izleri: [blind_suite_a_15.json](../evaluation/datasets/blind_suite
 | Parametre | Detay |
 | :--- | :--- |
 | **Görülmemiş Korpus (`0%` eğitim/dev örtüşmesi)** | **EU Digital Services Act** (Reg. (EU) 2022/2065, `102` sf.) + **EU Data Act** (Reg. (EU) 2023/2854, `71` sf.) → `716` hibrit chunk (`rag_legal_blind_test`, otomatik katalog alias'ları: `['2022/2065', 'digital services act', 'dsa']` ve `['2023/2854', 'data act']`) |
-| **Veri Seti Üretimi & Doğrulama** | 3 katmanlı orkestratör: Tier 2 **Frontier LLM Judge** Mimar → 6 paralel işçi → deterministik sızıntı/şema kapısı → 2 paralel **Frontier LLM Judge** semantik denetçi (PDF sayfalarıyla satır satır doğrulama) |
-| **Hakem Modeli (LLM-as-a-Judge)** | **3 paralel Frontier LLM Judge kör adli hakem** (`150` yanıt = `50 × 3`) |
+| **Veri Seti Üretimi & Doğrulama** | 3 katmanlı orkestratör: Mimar LLM → 6 paralel işçi → deterministik sızıntı/şema kapısı → 2 paralel semantik denetçi LLM (PDF sayfalarıyla satır satır doğrulama) |
+| **Hakem Modeli (LLM-as-a-Judge)** | **3 paralel kör adli LLM hakemi** (`150` yanıt = `50 × 3`) |
 | **Körleme & Adillik Protokolü** | Her soru için kol sırası sabit seed (`20261202`) ile rastgele karıştırıldı (`Arm_A / Arm_B / Arm_C`); kol isimleri, gecikmeler ve node logları gizlendi. Koşu başladıktan sonra koda, prompt'a, regex'e, NLI eşiğine veya LoRA'lara **sıfır değişiklik** yapıldı. |
 | **Rubrik (Sıfır-Tolerans)** | **`FULL`**: `ground_truth` ile birebir tam ve eksiksiz (fallback'te uydurmasız ret) · **`PARTIAL`**: Ana hüküm/çekirdek doğru, sıfır hata, ikincil alt-fıkra eksik · **`FALLBACK`**: Cevaplanabilir soruda güvenli çekimserlik (halüsinasyondan ayrı sayılır) · **`WRONG`**: Herhangi bir olgusal/madde hatası, halüsinasyon veya yanlış öncüle katılma (sycophancy) |
 

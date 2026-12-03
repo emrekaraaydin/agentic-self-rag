@@ -72,7 +72,6 @@ async def test_agentic_rag_pipeline(
         "generation": None,
         "is_relevant": None,
         "has_hallucination": None,
-        "query_rewrite_retry_count": 0,
         "generation_hallucination_retry_count": 0,
         "hallucination_reasoning": None,
         "audit_logs": [],

@@ -4,7 +4,7 @@ import asyncio
 import logging
 import re
 import threading
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 import torch
 from langchain_core.documents import Document

@@ -47,7 +47,6 @@ from src.nodes.grade_hallucination_node import (
     grade_hallucination_node,
 )
 from src.nodes.reflect_missing_context_node import reflect_missing_context_node
-from src.nodes.transform_query_node import _clean_rewritten_query
 from src.state.state import GraphState
 
 
@@ -62,7 +61,6 @@ def test_route_after_retrieval_success():
         "sources": [],
         "generation": None,
         "has_hallucination": None,
-        "query_rewrite_retry_count": 1,
         "generation_hallucination_retry_count": 0,
         "hallucination_reasoning": None,
         "audit_logs": [],
@@ -71,7 +69,7 @@ def test_route_after_retrieval_success():
 
 
 def test_route_after_retrieval_failure():
-    """Verify routing to fallback_node when retrieval fails after rewrite retry budget."""
+    """Verify direct routing to fallback_node when retrieval fails relevance threshold."""
     mock_state: GraphState = {
         "original_question": "test",
         "question": "test",
@@ -80,7 +78,6 @@ def test_route_after_retrieval_failure():
         "sources": [],
         "generation": None,
         "has_hallucination": None,
-        "query_rewrite_retry_count": 1,
         "generation_hallucination_retry_count": 0,
         "hallucination_reasoning": None,
         "audit_logs": [],
@@ -110,7 +107,6 @@ def test_route_after_hallucination_matrix(
         "sources": [],
         "generation": "sample response",
         "has_hallucination": has_hallucination,
-        "query_rewrite_retry_count": 1,
         "generation_hallucination_retry_count": retry_count,
         "hallucination_reasoning": "detected" if has_hallucination else None,
         "audit_logs": [],
@@ -129,7 +125,6 @@ def test_route_after_hallucination_triggers_reflection():
         "has_hallucination": False,
         "needs_additional_retrieval": True,
         "retrieval_reflection_retry_count": 0,
-        "query_rewrite_retry_count": 0,
         "generation_hallucination_retry_count": 0,
         "hallucination_reasoning": None,
         "audit_logs": [],
@@ -148,7 +143,6 @@ def test_route_after_hallucination_skips_reflection_after_max_retry():
         "has_hallucination": False,
         "needs_additional_retrieval": True,
         "retrieval_reflection_retry_count": 1,
-        "query_rewrite_retry_count": 0,
         "generation_hallucination_retry_count": 0,
         "hallucination_reasoning": None,
         "audit_logs": [],
@@ -215,7 +209,6 @@ def test_grade_hallucination_node_async_flow(monkeypatch):
         "sources": [],
         "generation": "Notification is within 72 hours.",
         "has_hallucination": None,
-        "query_rewrite_retry_count": 0,
         "generation_hallucination_retry_count": 0,
         "hallucination_reasoning": None,
         "audit_logs": [],
@@ -270,7 +263,6 @@ def test_route_after_reflection_and_empty_defense(monkeypatch):
         "sources": [],
         "generation": "AI Act Art 85 does not specify a prior application; KVKK requires prior application.",
         "has_hallucination": False,
-        "query_rewrite_retry_count": 0,
         "generation_hallucination_retry_count": 0,
         "hallucination_reasoning": None,
         "audit_logs": [],
@@ -337,7 +329,6 @@ def test_generate_node_llama_server_dispatch_and_lora_selector(monkeypatch):
         "sources": [],
         "generation": None,
         "has_hallucination": None,
-        "query_rewrite_retry_count": 0,
         "generation_hallucination_retry_count": 0,
         "hallucination_reasoning": "prior contradiction",
         "audit_logs": [],
@@ -609,26 +600,7 @@ def test_refusal_bypass_hardening(monkeypatch):
         assert res.verdict == "hallucinated"
 
 
-# --- 4. transform_query_node._clean_rewritten_query ---
-def test_clean_rewritten_query_preserves_citations_and_unicode():
-    """Verify parenthetical citations and Unicode survive while prefixes and trailing meta-notes strip."""
-    assert (
-        _clean_rewritten_query("Rewritten query: What are the fines under Article 83(4)-(5)?")
-        == "What are the fines under Article 83(4)-(5)?"
-    )
-    assert (
-        _clean_rewritten_query('"§ 164.512(i)(2)(ii) waiver of authorization requirements (Note: preserved citation)."')
-        == "§ 164.512(i)(2)(ii) waiver of authorization requirements."
-    )
-    assert (
-        _clean_rewritten_query("Simplified query: HTTP/2 (RFC 9113) frame size limits (Rewritten for clarity)?")
-        == "HTTP/2 (RFC 9113) frame size limits?"
-    )
-    unicode_q = "6698 sayılı KVKK Madde 11(1)(ç) kapsamında VERBİS yükümlülükleri nelerdir?"
-    assert _clean_rewritten_query(unicode_q) == unicode_q
-
-
-# --- 5. grade_retrieval_node (Case A, B, C & RERANK_MIN_SCORE_FLOOR) ---
+# --- 4. grade_retrieval_node (Case A, B, C & RERANK_MIN_SCORE_FLOOR) ---
 def test_grade_retrieval_node_all_modes_and_score_floor(monkeypatch):
     """Verify Case A, Case B, Case C, RERANK_MIN_SCORE_FLOOR filtering, and absence of graded_sub_query_documents."""
     d_a1 = Document(page_content="sq1 high", metadata={"source": "a.pdf", "chunk_id": "a1"})
@@ -803,24 +775,23 @@ def test_retrieve_node_single_rewrite_and_multipart(monkeypatch):
 
     monkeypatch.setattr(ret_mod, "_fetch_documents_with_retry", fake_fetch)
 
-    # Single-query rewrite merge
+    # Single-query retrieval
     res_single = asyncio.run(
         ret_mod.retrieve_node(
             {
                 "original_question": "original q",
-                "question": "rewritten q",
-                "sub_queries": ["rewritten q"],
-                "query_rewrite_retry_count": 1,
+                "question": "original q",
+                "sub_queries": ["original q"],
                 "retained_documents": [],
                 "audit_logs": [],
             }
         )
     )
     assert res_single["audit_logs"][0]["hybrid"] is True
-    assert res_single["audit_logs"][0]["queries_used"] == ["rewritten q", "original q"]
+    assert res_single["audit_logs"][0]["queries_used"] == ["original q"]
     assert [d.metadata["chunk_id"] for d in res_single["documents"]] == ["c_shared", "c_orig"]
     assert res_single["documents"][0].metadata["retrieval_score"] == pytest.approx(0.95)
-    assert len(res_single["sub_query_documents"]["rewritten q"]) == 2
+    assert len(res_single["sub_query_documents"]["original q"]) == 2
 
     # Multi-part sub_query_documents + union dedupe
     res_multi = asyncio.run(
@@ -829,7 +800,6 @@ def test_retrieve_node_single_rewrite_and_multipart(monkeypatch):
                 "original_question": "sq1 and sq2",
                 "question": "sq1 and sq2",
                 "sub_queries": ["sq1", "sq2"],
-                "query_rewrite_retry_count": 0,
                 "retained_documents": [],
                 "audit_logs": [],
             }

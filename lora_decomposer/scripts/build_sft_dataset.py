@@ -7,7 +7,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-RAG_ROOT = Path("<REPO_ROOT>")
+RAG_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAG_ROOT))
 from src.prompts.system_prompts import DECOMPOSER_SYSTEM_PROMPT
 

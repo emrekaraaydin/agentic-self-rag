@@ -25,7 +25,6 @@ class GraphState(TypedDict):
 
     # --- Retry Counters & Execution Trace ---
     generation_hallucination_retry_count: int
-    query_rewrite_retry_count: int
     audit_logs: Annotated[List[Dict[str, Any]], add]
 
     # --- Multi-Part Planning & Reflective Re-Retrieval ---

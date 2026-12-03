@@ -1,7 +1,7 @@
 """Context-grounded LLM response generation node with hallucination retry feedback."""
 
 import logging
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 from langchain_core.documents import Document
 from tenacity import (
     before_sleep_log,

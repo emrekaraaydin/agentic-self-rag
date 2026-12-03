@@ -10,8 +10,9 @@ env/
 .env.*
 !.env.example
 
-# Chainlit uploads, session state & logs
+# Chainlit uploads, auto-generated translations, session state & logs
 .files/
+.chainlit/translations/
 *.log
 
 # Archived historical evaluation outputs

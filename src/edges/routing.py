@@ -8,26 +8,16 @@ from src.state.state import GraphState
 logger = logging.getLogger(__name__)
 
 
-def route_after_retrieval(state: GraphState,) -> Literal["generate_node", "transform_query_node", "fallback_node"]:
-    """Route to generation when docs pass reranking, or rewrite/fallback otherwise."""
+def route_after_retrieval(state: GraphState) -> Literal["generate_node", "fallback_node"]:
+    """Route to generation when docs pass reranking, or directly to fallback otherwise."""
     is_relevant: bool = state.get("is_relevant", False)
-    query_rewrite_retry_count: int = state.get(
-        "query_rewrite_retry_count", 0
-    )
 
     if is_relevant:
         logger.info("Documents passed the rerank threshold. Routing to generate_node.")
         return "generate_node"
 
-    if query_rewrite_retry_count >= settings.QUERY_REWRITE_MAX_RETRY:
-        logger.warning(
-            "Max query rewrite retries reached (%d). Routing to fallback_node.",
-            query_rewrite_retry_count,
-        )
-        return "fallback_node"
-
-    logger.info("No relevant documents found. Routing to transform_query_node.")
-    return "transform_query_node"
+    logger.warning("No relevant documents passed the rerank threshold. Routing to fallback_node.")
+    return "fallback_node"
 
 
 def route_after_hallucination(

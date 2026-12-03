@@ -208,14 +208,11 @@ def _deduplicate_scored_docs(
 
 # --- Graph Node ---
 async def retrieve_node(state: GraphState) -> Dict[str, Any]:
-    """Concurrently retrieve candidate chunks for sub-queries or single/rewritten queries."""
+    """Concurrently retrieve candidate chunks for single or decomposed sub-queries."""
     sub_queries: List[str] = [
         q.strip() for q in (state.get("sub_queries") or []) if q and q.strip()
     ]
-    transformed_query: str = state.get("question", "").strip()
-    original_query: str = state.get("original_question", "").strip()
-    rewrite_retry_count: int = state.get("query_rewrite_retry_count", 0)
-    is_reflective_pass: bool = bool(state.get("retained_documents"))
+    question_query: str = state.get("question", "").strip()
     top_k = settings.RETRIEVAL_TOP_K
 
     sub_query_documents: Dict[str, List[Document]] = {}
@@ -251,16 +248,9 @@ async def retrieve_node(state: GraphState) -> Dict[str, Any]:
         queries_used = sub_queries
         per_sub_query_counts = {sq: len(docs) for sq, docs in sub_query_documents.items()}
     else:
-        # Single-query retrieval (includes original question alongside rewritten query on retries)
-        primary_query = sub_queries[0] if sub_queries else transformed_query
-        search_queries: List[str] = [primary_query]
-        if (
-            not is_reflective_pass
-            and rewrite_retry_count > 0
-            and original_query
-            and original_query != primary_query
-        ):
-            search_queries.append(original_query)
+        # Single-query retrieval
+        primary_query = sub_queries[0] if sub_queries else question_query
+        search_queries: List[str] = [primary_query] if primary_query else []
 
         logger.info(
             "Executing async retrieval for queries: %s with Top-K: %d",

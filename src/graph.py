@@ -8,7 +8,6 @@ from src.nodes.grade_hallucination_node import grade_hallucination_node
 from src.nodes.grade_retrieval_node import grade_retrieval_node
 from src.nodes.reflect_missing_context_node import reflect_missing_context_node
 from src.nodes.retrieve_node import retrieve_node
-from src.nodes.transform_query_node import transform_query_node
 from src.nodes.fallback_node import fallback_node
 from src.edges.routing import (
     route_after_hallucination,
@@ -28,7 +27,6 @@ def build_graph():
 
     # 1. Register Graph Nodes
     workflow.add_node("decompose_query_node", decompose_query_node)
-    workflow.add_node("transform_query_node", transform_query_node)
     workflow.add_node("reflect_missing_context_node", reflect_missing_context_node)
     workflow.add_node("retrieve_node", retrieve_node)
     workflow.add_node("grade_retrieval_node", grade_retrieval_node)
@@ -41,7 +39,6 @@ def build_graph():
 
     # 3. Direct Edges
     workflow.add_edge("decompose_query_node", "retrieve_node")
-    workflow.add_edge("transform_query_node", "retrieve_node")
     workflow.add_edge("retrieve_node", "grade_retrieval_node")
     workflow.add_edge("generate_node", "grade_hallucination_node")
     workflow.add_edge("fallback_node", END)
@@ -58,14 +55,13 @@ def build_graph():
     )
     # Post-rerank sufficiency decision
     workflow.add_conditional_edges(
-    "grade_retrieval_node",
-    route_after_retrieval,
-    {
-        "generate_node": "generate_node",
-        "transform_query_node": "transform_query_node",
-        "fallback_node": "fallback_node",
-    },
-)
+        "grade_retrieval_node",
+        route_after_retrieval,
+        {
+            "generate_node": "generate_node",
+            "fallback_node": "fallback_node",
+        },
+    )
 
     # Post-NLI grounding, missing-context reflection, and retry cap decision
     workflow.add_conditional_edges(

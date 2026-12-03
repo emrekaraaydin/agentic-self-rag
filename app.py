@@ -565,7 +565,6 @@ async def on_message(message: cl.Message) -> None:
         "generation": None,
         "is_relevant": None,
         "has_hallucination": None,
-        "query_rewrite_retry_count": 0,
         "generation_hallucination_retry_count": 0,
         "retrieval_reflection_retry_count": 0,
         "hallucination_reasoning": None,
@@ -586,11 +585,6 @@ async def on_message(message: cl.Message) -> None:
                         step.output = f"Decomposed into {len(sub_queries)} sub-queries: {sub_queries}"
                     else:
                         step.output = "Single-part query plan."
-
-            elif node_name == "transform_query_node":
-                async with cl.Step(name="Query Transformation") as step:
-                    transformed_query: str = node_output.get("question", user_query)
-                    step.output = f"Optimized query: '{transformed_query}'"
 
             elif node_name == "reflect_missing_context_node":
                 async with cl.Step(name="Reflective Re-Retrieval") as step:

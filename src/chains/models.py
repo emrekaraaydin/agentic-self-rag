@@ -49,24 +49,6 @@ class QueryPlan(BaseModel):
     )
 
 
-class RouteDecision(BaseModel):
-    """Binary routing decision emitted by Adapter 1 (decomposer-router)."""
-
-    is_multi_part: bool = Field(
-        ...,
-        description="True if multi-part/comparative retrieval is required; False for a single focused lookup.",
-    )
-
-
-class SplitQueries(BaseModel):
-    """Pure extractive sub-queries emitted by Adapter 2 (decomposer-splitter)."""
-
-    sub_queries: List[str] = Field(
-        ...,
-        description="2 to 3 standalone, pure-extractive English search queries.",
-    )
-
-
 class MissingContextPlan(BaseModel):
     """Structured follow-up search queries targeting missing statutes or sections in a draft answer."""
 

@@ -33,7 +33,6 @@ async def run_test():
         "is_relevant": None,
         "has_hallucination": None,
         "hallucination_reasoning": None,
-        "query_rewrite_retry_count": 0,
         "generation_hallucination_retry_count": 0,
         "audit_logs": [],
     }
