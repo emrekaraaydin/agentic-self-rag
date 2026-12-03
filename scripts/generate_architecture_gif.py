@@ -1773,9 +1773,47 @@ def encode_gif_ffmpeg(frames_dir: Path, out_gif: Path, fps: int) -> None:
     subprocess.run(cmd_gif, check=True)
 
 
+def encode_mp4_ffmpeg(frames_dir: Path, out_mp4: Path, fps: int) -> None:
+    pattern = str(frames_dir / "frame_%04d.png")
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-loglevel",
+        "error",
+        "-framerate",
+        str(fps),
+        "-i",
+        pattern,
+        "-r",
+        "30",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-crf",
+        "16",
+        "-preset",
+        "slow",
+        "-movflags",
+        "+faststart",
+        str(out_mp4),
+    ]
+    subprocess.run(cmd, check=True)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Render dynamic 7-node LangGraph architecture GIF.")
+    parser = argparse.ArgumentParser(description="Render dynamic 7-node LangGraph architecture GIF/MP4.")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_GIF, help="Output GIF path")
+    parser.add_argument("--out-mp4", type=Path, default=None, help="Optional native 1600x900 H.264 MP4 output path")
+    parser.add_argument("--skip-gif", action="store_true", help="Skip GIF generation when rendering MP4 only")
+    parser.add_argument(
+        "--append-slide",
+        type=Path,
+        default=None,
+        help="Optional 1600x900 PNG slide (e.g. benchmark chart) crossfaded at the end of the MP4",
+    )
+    parser.add_argument("--slide-hold-sec", type=float, default=5.5, help="Hold duration (sec) for appended MP4 slide")
     parser.add_argument(
         "--keyframes-dir",
         type=Path,
@@ -1797,48 +1835,101 @@ def main() -> None:
     if args.keyframes_dir:
         args.keyframes_dir.mkdir(parents=True, exist_ok=True)
 
-    # Render all primary scenario frames grouped by scenario for seamless crossfades
-    scenario_imgs: List[List[Image.Image]] = [[] for _ in SCENARIOS]
+    render_native_hd = args.out_mp4 is not None
+    scenario_imgs_gif: List[List[Image.Image]] = [[] for _ in SCENARIOS]
+    scenario_imgs_hd: List[List[Image.Image]] = [[] for _ in SCENARIOS]
     saved_keyframes: List[Path] = []
 
     for st in timeline:
-        img_hd = render_frame(base_canvas, fonts, st).resize((OUT_W, OUT_H), Image.Resampling.LANCZOS)
-        scenario_imgs[st.scenario.idx].append(img_hd)
-        if st.keyframe_name and args.keyframes_dir:
-            kf_path = args.keyframes_dir / st.keyframe_name
-            img_hd.save(kf_path, "PNG", optimize=True)
-            saved_keyframes.append(kf_path)
+        img_full = render_frame(base_canvas, fonts, st)
+        if render_native_hd:
+            scenario_imgs_hd[st.scenario.idx].append(img_full)
+        if not args.skip_gif or args.keyframes_dir:
+            img_small = img_full.resize((OUT_W, OUT_H), Image.Resampling.LANCZOS)
+            if not args.skip_gif:
+                scenario_imgs_gif[st.scenario.idx].append(img_small)
+            if st.keyframe_name and args.keyframes_dir:
+                kf_path = args.keyframes_dir / st.keyframe_name
+                img_small.save(kf_path, "PNG", optimize=True)
+                saved_keyframes.append(kf_path)
 
-    # Write final sequence with smooth crossfades between scenarios (including S4 -> S1 loop)
-    out_idx = 0
     cf = max(0, args.crossfade_frames)
-    num_sc = len(scenario_imgs)
-
-    for s_idx in range(num_sc):
-        imgs = scenario_imgs[s_idx]
-        next_imgs = scenario_imgs[(s_idx + 1) % num_sc]
-        for img in imgs:
-            img.save(TMP_FRAMES_DIR / f"frame_{out_idx:04d}.png", "PNG")
-            out_idx += 1
-        if cf > 0:
-            src_img = imgs[-1]
-            dst_img = next_imgs[0]
-            for k in range(1, cf + 1):
-                alpha = k / float(cf + 1)
-                blended = Image.blend(src_img, dst_img, alpha)
-                blended.save(TMP_FRAMES_DIR / f"frame_{out_idx:04d}.png", "PNG")
-                out_idx += 1
+    num_sc = len(SCENARIOS)
 
     try:
-        encode_gif_ffmpeg(TMP_FRAMES_DIR, args.out, FPS)
+        if not args.skip_gif:
+            out_idx = 0
+            for s_idx in range(num_sc):
+                imgs = scenario_imgs_gif[s_idx]
+                next_imgs = scenario_imgs_gif[(s_idx + 1) % num_sc]
+                for img in imgs:
+                    img.save(TMP_FRAMES_DIR / f"frame_{out_idx:04d}.png", "PNG")
+                    out_idx += 1
+                if cf > 0:
+                    src_img, dst_img = imgs[-1], next_imgs[0]
+                    for k in range(1, cf + 1):
+                        alpha = k / float(cf + 1)
+                        Image.blend(src_img, dst_img, alpha).save(
+                            TMP_FRAMES_DIR / f"frame_{out_idx:04d}.png", "PNG"
+                        )
+                        out_idx += 1
+
+            encode_gif_ffmpeg(TMP_FRAMES_DIR, args.out, FPS)
+            size_mb = args.out.stat().st_size / (1024 * 1024)
+            duration_s = out_idx / float(FPS)
+            print(f"Generated GIF: {args.out}")
+            print(
+                f"Dimensions: {OUT_W}x{OUT_H} | FPS: {FPS} | Frames: {out_idx} | Duration: {duration_s:.2f}s | Size: {size_mb:.2f} MB"
+            )
+
+        if args.out_mp4 is not None:
+            # Reset tmp frames for full-resolution 1600x900 MP4 sequence
+            shutil.rmtree(TMP_FRAMES_DIR)
+            TMP_FRAMES_DIR.mkdir(parents=True, exist_ok=True)
+
+            out_idx = 0
+            for s_idx in range(num_sc):
+                imgs = scenario_imgs_hd[s_idx]
+                for img in imgs:
+                    img.save(TMP_FRAMES_DIR / f"frame_{out_idx:04d}.png", "PNG")
+                    out_idx += 1
+                if s_idx < num_sc - 1 and cf > 0:
+                    src_img, dst_img = imgs[-1], scenario_imgs_hd[s_idx + 1][0]
+                    for k in range(1, cf + 1):
+                        alpha = k / float(cf + 1)
+                        Image.blend(src_img, dst_img, alpha).save(
+                            TMP_FRAMES_DIR / f"frame_{out_idx:04d}.png", "PNG"
+                        )
+                        out_idx += 1
+
+            if args.append_slide is not None:
+                slide_img = Image.open(args.append_slide).convert("RGB")
+                if slide_img.size != (W, H):
+                    slide_img = slide_img.resize((W, H), Image.Resampling.LANCZOS)
+                src_img = scenario_imgs_hd[-1][-1]
+                slide_cf = max(6, cf * 2)  # smooth ~0.4-0.5s transition to benchmark slide
+                for k in range(1, slide_cf + 1):
+                    alpha = ease_in_out_cubic(k / float(slide_cf + 1))
+                    Image.blend(src_img, slide_img, alpha).save(
+                        TMP_FRAMES_DIR / f"frame_{out_idx:04d}.png", "PNG"
+                    )
+                    out_idx += 1
+                hold_frames = max(1, int(round(args.slide_hold_sec * FPS)))
+                for _ in range(hold_frames):
+                    slide_img.save(TMP_FRAMES_DIR / f"frame_{out_idx:04d}.png", "PNG")
+                    out_idx += 1
+
+            encode_mp4_ffmpeg(TMP_FRAMES_DIR, args.out_mp4, FPS)
+            size_mb = args.out_mp4.stat().st_size / (1024 * 1024)
+            duration_s = out_idx / float(FPS)
+            print(f"Generated MP4: {args.out_mp4}")
+            print(
+                f"Dimensions: {W}x{H} | Source FPS: {FPS} (30fps H.264) | Frames: {out_idx} | Duration: {duration_s:.2f}s | Size: {size_mb:.2f} MB"
+            )
     finally:
         if TMP_FRAMES_DIR.exists():
             shutil.rmtree(TMP_FRAMES_DIR)
 
-    size_mb = args.out.stat().st_size / (1024 * 1024)
-    duration_s = out_idx / float(FPS)
-    print(f"Generated: {args.out}")
-    print(f"Dimensions: {OUT_W}x{OUT_H} | FPS: {FPS} | Frames: {out_idx} | Duration: {duration_s:.2f}s | Size: {size_mb:.2f} MB")
     if saved_keyframes:
         print("Keyframes:")
         for p in saved_keyframes:

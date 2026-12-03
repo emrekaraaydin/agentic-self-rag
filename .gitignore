@@ -48,8 +48,9 @@ data/*.pdf
 *.app/
 *.command
 
-# Local social/portfolio post draft
+# Local social/portfolio post draft & upload kit
 linkedin_post.md
+linkedin_post/
 
 # Local screen recordings & LinkedIn video exports
 *.mov
