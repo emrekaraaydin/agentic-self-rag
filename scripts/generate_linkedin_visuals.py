@@ -243,7 +243,7 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
     )
     draw.text(
         (S(52), S(84)),
-        "100% Local on Apple Silicon (M2, 16 GB)  ·  Hot-Swappable Qwen2.5-3B Multi-LoRA Control Plane + 7B Hybrid Synthesis + 8K NLI Grounding",
+        "100% Local on Apple Silicon (M2, 16 GB)  ·  Single Shared Qwen2.5-3B Base with 4 Hot-Swappable LoRA Adapters + 8K NLI Grounding",
         font=fonts.get("regular", 14.5),
         fill=TXT_SEC,
     )
@@ -373,12 +373,12 @@ def build_architecture_diagram(fonts: Fonts) -> Path:
         "4. Grounded Synthesis",
         "generate_node",
         [
-            "• Hybrid: qwen2.5:7b-instruct (Ollama)",
-            "• Or Full 3B: LoRA #3 (llama-server)",
+            "• Full 3B: LoRA #3 (llama-server)",
+            "• Variant: qwen2.5:7b-instruct (Ollama)",
             "• Reading-order context + retry feedback",
         ],
         accent=ICE,
-        badge="7B / 3B #3",
+        badge="3B LoRA #3",
     )
 
     # Node 5: Grade Hallucination
@@ -551,7 +551,7 @@ def build_benchmark_chart(fonts: Fonts) -> Path:
     )
     draw.text(
         (S(52), S(78)),
-        "EU Digital Services Act (102 pp.) + EU Data Act (71 pp.)  ·  Same Qdrant Index  ·  3 Parallel Blind LLM Judges (Randomized Arm A/B/C)",
+        "EU Digital Services Act (102 pp.) + EU Data Act (71 pp.)  ·  Same Qdrant Index  ·  3 Parallel Blind LLM Judges  ·  Small sample: early signal",
         font=fonts.get("regular", 14),
         fill=TXT_SEC,
     )
@@ -559,8 +559,8 @@ def build_benchmark_chart(fonts: Fonts) -> Path:
     # Legend row
     legend_items = [
         ("Naive RAG (7B)", SLATE, SLATE_LT),
-        ("Full 3B Multi-LoRA (4 Adapters)", CYAN, CYAN),
-        ("Hybrid (3B LoRA Control + 7B Gen)", EMERALD, EMERALD_LT),
+        ("Full 3B Multi-LoRA (primary)", EMERALD, EMERALD_LT),
+        ("3B Control + 7B Generator (variant)", CYAN, CYAN),
     ]
     lx = 52.0
     ly = 114.0
@@ -573,24 +573,24 @@ def build_benchmark_chart(fonts: Fonts) -> Path:
     # Top KPI Strip (4 compact neutral dark cards, y = 148..236)
     kpis = [
         (
-            "Hallucination / Errors (n=50)",
-            f"{hybrid['overall_wrong_pct']:.1f}%",
-            f"vs {naive['overall_wrong_pct']:.1f}% Naive (-58.3%)",
+            "Full 3B: Wrong Answers (n=50)",
+            f"{round(full3b['overall_wrong_pct'] * full3b['total_n'] / 100)} / 50",
+            f"vs Naive 7B {round(naive['overall_wrong_pct'] * naive['total_n'] / 100)} · 7B Gen variant {round(hybrid['overall_wrong_pct'] * hybrid['total_n'] / 100)}",
         ),
         (
-            "Precision When Answering",
-            f"{hybrid['precision_useful_when_answered_pct']:.1f}%",
-            f"vs {naive['precision_useful_when_answered_pct']:.1f}% Naive (+17.7 pp)",
+            "Full 3B: Cross-Doc Dual-Hit (n=8)",
+            "8 / 8",
+            "vs Naive 7B 5/8 · Target Doc Hit 42/42",
         ),
         (
-            "Cross-Doc Multi-Hop (n=8)",
-            "75% · 0W",
-            "vs Naive 25% (4W) · Full 3B 25% (4W)",
+            "Full 3B: Mean Latency / Query",
+            f"{full3b['mean_latency_sec']:.1f}s",
+            f"vs Naive 7B {naive['mean_latency_sec']:.1f}s · 7B Gen variant {hybrid['mean_latency_sec']:.1f}s",
         ),
         (
-            "Zero-Shot Retrieval Dual-Hit",
-            "100% (8/8)",
-            "vs Naive 62.5% (5/8) · Target Hit 42/42",
+            "3B Limit: Cross-Doc Synthesis (n=8)",
+            "2/8 -> 6/8",
+            "useful answers, same context, generator 3B -> 7B",
         ),
     ]
     kw = 356.0
@@ -685,16 +685,9 @@ def build_benchmark_chart(fonts: Fonts) -> Path:
 
         series = [
             (v_n, SLATE, SLATE_LT),
-            (v_3b, CYAN, CYAN),
-            (v_hyb, ROSE if is_error and v_hyb > 20 else EMERALD, EMERALD_LT),
+            (v_3b, EMERALD, EMERALD_LT),
+            (v_hyb, CYAN, CYAN),
         ]
-        if is_error:
-            # Keep color-consistent series bars, highlight Hybrid drop with green value
-            series = [
-                (v_n, SLATE, SLATE_LT),
-                (v_3b, CYAN, CYAN),
-                (v_hyb, EMERALD, EMERALD_LT),
-            ]
         for j, (val, bcol, tcol) in enumerate(series):
             by = ry + j * (bh + bgap)
             bw = max(4.0, bar_max_w * (val / 100.0))
@@ -725,7 +718,7 @@ def build_benchmark_chart(fonts: Fonts) -> Path:
     )
     draw.text(
         (S(rx1 + 22), S(ry1 + 42)),
-        "Shows clean separation between 3B control/factoid speed vs 7B multi-hop synthesis",
+        "Full 3B is strongest on direct factoids; its limit is cross-document synthesis",
         font=fonts.get("regular", 12),
         fill=TXT_MUTED,
     )
@@ -767,8 +760,8 @@ def build_benchmark_chart(fonts: Fonts) -> Path:
         for j, (val, wrongs, bcol, tcol) in enumerate(
             [
                 (u_n, w_n, SLATE, SLATE_LT),
-                (u_3b, w_3b, CYAN, CYAN),
-                (u_hyb, w_hyb, EMERALD, EMERALD_LT),
+                (u_3b, w_3b, EMERALD, EMERALD_LT),
+                (u_hyb, w_hyb, CYAN, CYAN),
             ]
         ):
             by = ry + j * (bh + bgap)
@@ -789,7 +782,7 @@ def build_benchmark_chart(fonts: Fonts) -> Path:
 
     draw.text(
         (S(rx1 + 22), S(ry2 - 22)),
-        "*False Premise: Hybrid avoided sycophancy (5/8 safe fallback), exposing whole-answer NLI over-conservatism.",
+        "*False Premise: both LoRA arms over-abstain (4-5/8 fallback): whole-answer NLI is too conservative. Known limitation.",
         font=fonts.get("regular", 11),
         fill=AMBER_LT,
     )
@@ -807,7 +800,7 @@ def build_benchmark_chart(fonts: Fonts) -> Path:
     draw.text((S(74), S(804)), "Latency & Safety Summary (Apple Silicon M2, 16 GB)", font=fonts.get("bold", 13.5), fill=TXT)
     draw.text(
         (S(74), S(828)),
-        f"Mean Latency / Query:   Full 3B Multi-LoRA {full3b['mean_latency_sec']:.2f}s (fastest, beats Naive 7B on direct factoids 6F vs 3F)   ·   Naive 7B {naive['mean_latency_sec']:.2f}s   ·   Hybrid 3B+7B {hybrid['mean_latency_sec']:.2f}s",
+        f"Mean Latency / Query:   Full 3B Multi-LoRA {full3b['mean_latency_sec']:.2f}s (fastest)   ·   Naive 7B {naive['mean_latency_sec']:.2f}s   ·   3B + 7B Generator variant {hybrid['mean_latency_sec']:.2f}s",
         font=fonts.get("regular", 12.5),
         fill=TXT_SEC,
     )

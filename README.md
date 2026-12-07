@@ -1,6 +1,6 @@
 # Self-Reflective Agentic RAG for Regulatory Compliance
 
-A 100% local, zero-API-cost **Self-Reflective Agentic RAG** pipeline built with **LangGraph (7-node bounded StateGraph)**, **Qdrant Hybrid Search (Dense + BM25 RRF)**, **Automatic Document Catalog Filtering**, **Hot-Swappable 4-Adapter `Qwen2.5-3B` Multi-LoRA (`llama-server`)**, **Ollama (`qwen2.5:7b-instruct`)**, **FlashRank**, **`ModernBERT-large-nli`**, and **Chainlit**.
+A 100% local, zero-API-cost **Self-Reflective Agentic RAG** pipeline built with **LangGraph (7-node bounded StateGraph)**, **Qdrant Hybrid Search (Dense + BM25 RRF)**, **Automatic Document Catalog Filtering**, **Hot-Swappable 4-Adapter `Qwen2.5-3B` Multi-LoRA (`llama-server`)**, **Ollama (`qwen2.5:7b-instruct`, optional generator variant)**, **FlashRank**, **`ModernBERT-large-nli`**, and **Chainlit**.
 
 Evaluated on a pre-registered, zero-overlap **Unseen EU Legal Generalization Benchmark (`n = 50`)** across two regulations excluded from all training and development (**EU Digital Services Act — Reg. (EU) 2022/2065** & **EU Data Act — Reg. (EU) 2023/2854**, `173` pages / `716` chunks), scored by **3 parallel anonymized blind LLM judges**.
 
@@ -32,15 +32,17 @@ Evaluated on a pre-registered, zero-overlap **Unseen EU Legal Generalization Ben
   <img src="assets/blind_legal_50_benchmark.png" alt="Unseen EU Law Generalization 3-Arm Blind Benchmark (n=50)" width="100%" />
 </p>
 
-| Key Outcome | Naive RAG (`7B`) | Full `3B` Multi-LoRA (`4 Adapters`) | **Hybrid (`3B` LoRA Control + `7B` Gen)** |
+| Key Outcome | Naive RAG (`7B`) | **Full `3B` Multi-LoRA (`4 Adapters`, primary)** | `3B` LoRA Control + `7B` Generator (variant) |
 | :--- | :---: | :---: | :---: |
-| **Safe / Non-Hallucinated Rate (`n = 50`)** | `76.0%` (`38/50`) | `80.0%` (`40/50`) | **`90.0%` (`45/50`, +14.0 pp)** |
-| **Wrong / Hallucinated (`n = 50`)** | `24.0%` (`12/50`) | `20.0%` (`10/50`) | **`10.0%` (`5/50`, -58.3% errors)** |
-| **Useful Legal Answers (`n = 42` answerable)** | `59.5%` (`25/42`) | `61.9%` (`26/42`) | **`69.0%` (`29/42`, +9.5 pp)** |
-| **Precision When Answering (`Useful / Answered`)** | `67.6%` (`25/37`) | `72.2%` (`26/36`) | **`85.3%` (`29/34`, +17.7 pp)** |
-| **Target Doc Hit / Cross-Doc Dual-Hit** | `92.9%` / `62.5%` | **`100.0%` / `100.0%`** | **`100.0%` / `100.0%`** |
-| **Cross-Doc Multi-Hop (`n = 8`, DSA ↔ Data Act)** | `25%` useful (`4W`) | `25%` useful (`4W`) | **`75%` useful (`0W` — zero errors!)** |
-| **Mean Latency / Query (M2, 16 GB)** | `31.57s` | **`28.88s`** *(fastest)* | `47.83s` |
+| **Safe / Non-Hallucinated Rate (`n = 50`)** | `76.0%` (`38/50`) | `80.0%` (`40/50`) | `90.0%` (`45/50`) |
+| **Wrong / Hallucinated (`n = 50`)** | `24.0%` (`12/50`) | `20.0%` (`10/50`) | `10.0%` (`5/50`) |
+| **Useful Legal Answers (`n = 42` answerable)** | `59.5%` (`25/42`) | `61.9%` (`26/42`) | `69.0%` (`29/42`) |
+| **Precision When Answering (`Useful / Answered`)** | `67.6%` (`25/37`) | `72.2%` (`26/36`) | `85.3%` (`29/34`) |
+| **Target Doc Hit / Cross-Doc Dual-Hit** | `92.9%` / `62.5%` | `100.0%` / `100.0%` | `100.0%` / `100.0%` |
+| **Cross-Doc Multi-Hop (`n = 8`, DSA ↔ Data Act)** | `25%` useful (`4W`) | `25%` useful (`4W`) | `75%` useful (`0W`) |
+| **Mean Latency / Query (M2, 16 GB)** | `31.57s` | `28.88s` *(fastest)* | `47.83s` |
+
+*The primary configuration runs every role (routing, splitting, reflection, generation) on a single shared `3B` base with task-specific LoRA adapters, keeping memory low on a 16 GB machine. The `7B` generator variant swaps only the final answer generation to `qwen2.5:7b-instruct` to measure where the `3B` generator hits its limit: with identical retrieved context, multi-document synthesis improves markedly, at roughly `1.7×` the latency. With `n = 50` (and `n = 8` per slice), these results are an early signal rather than a definitive comparison.*
 
 ---
 
@@ -63,7 +65,7 @@ flowchart TD
     Q["User Query"] --> DEC["decompose_query_node (3B LoRA Router #0 -> Splitter #1)"]
     DEC --> RET["retrieve_node (Qdrant Hybrid Dense + BM25 RRF + Auto-Catalog Filter)"]
     RET --> GR["grade_retrieval_node (FlashRank MiniLM-L-12-v2 + Sub-Query Balancing)"]
-    GR -->|"relevant docs >= 1"| GEN["generate_node (7B Ollama Hybrid or 3B LoRA #3)"]
+    GR -->|"relevant docs >= 1"| GEN["generate_node (3B LoRA #3 or 7B Ollama variant)"]
     GR -->|"0 passed (OOD)"| FB["fallback_node (no_relevant_documents)"]
     GEN --> NLI["grade_hallucination_node (ModernBERT-large-nli 8K)"]
     NLI -->|"partial missing context and reflect < 1"| REFL["reflect_missing_context_node (3B LoRA Reflector #2)"]
@@ -86,7 +88,7 @@ Trained locally on Apple Silicon (M2, 16 GB Unified Memory) via `mlx-lm` 4-bit Q
 | `id=0` | **Binary Router** | `decompose_query_node` | `29.9 MB` | Preserved **`33/34` (`97.1%`)** single-part queries without over-splitting |
 | `id=1` | **Extractive Splitter** | `decompose_query_node` | `29.9 MB` | Split **`8/8` (`100%`)** cross-doc queries cleanly without inventing articles |
 | `id=2` | **Missing-Context Reflector** | `reflect_missing_context_node` | `29.9 MB` | Emits targeted follow-up queries or `[]` fast-exit (`100%` false-trigger defense on `n=51` val) |
-| `id=3` | **Grounded Generator** | `generate_node` *(optional)* | `59.9 MB` | Fastest arm (`28.88s` mean), top score on `direct_factoid` (`6/10 FULL`); swap to `7B` for Hybrid multi-hop synthesis |
+| `id=3` | **Grounded Generator** | `generate_node` | `59.9 MB` | Fastest arm (`28.88s` mean), top score on `direct_factoid` (`6/10 FULL`); weakest on cross-doc synthesis, where the `7B` variant performs better |
 
 ### Tech Stack
 
@@ -94,7 +96,7 @@ Trained locally on Apple Silicon (M2, 16 GB Unified Memory) via `mlx-lm` 4-bit Q
 | :--- | :--- |
 | **Orchestration** | `langgraph` (`StateGraph` with typed `GraphState` and append-only `audit_logs`) |
 | **Control Plane** | Hot-swappable `Qwen2.5-3B` Multi-LoRA (`id=0,1,2`) via `llama-server` (or Ollama `qwen2.5:7b-instruct` fallback) |
-| **Generation** | **Hybrid (Recommended):** Ollama `qwen2.5:7b-instruct` (`temp=0.0`, `num_ctx=16384`) · **Full 3B:** `llama-server` LoRA `id=3` |
+| **Generation** | **Full 3B:** `llama-server` LoRA `id=3` (`GENERATOR_BACKEND=llama_server`) · **7B variant:** Ollama `qwen2.5:7b-instruct` (`temp=0.0`, `num_ctx=16384`, `GENERATOR_BACKEND=ollama`) |
 | **Embeddings & Hybrid Vector DB** | `nomic-embed-text` (`768`-dim dense) + deterministic BM25 sparse (`src/indexing/sparse.py`) fused via Qdrant RRF + auto-catalog (`src/indexing/catalog.py`) |
 | **Document Ingestion** | `PyMuPDF4LLM` + Markdown header hierarchy splitter (`CHUNK_SIZE=1600`, `CHUNK_OVERLAP=250`, carried section breadcrumbs) |
 | **Reranker** | FlashRank `ms-marco-MiniLM-L-12-v2` (`max_length=1024`, header-aware scoring, threshold `0.03`, `TOP_N=8`) |
@@ -182,19 +184,19 @@ To test whether the architecture and its `3B` Multi-LoRA control plane genuinely
 
 ### Detailed 3-Arm Metrics (`n = 50`)
 
-| Metric Group & Indicator | **Naive RAG (`7B`)** | **Full `3B` Multi-LoRA** | **Hybrid (`3B` Control + `7B` Gen)** |
+| Metric Group & Indicator | **Naive RAG (`7B`)** | **Full `3B` Multi-LoRA (primary)** | **`3B` Control + `7B` Generator (variant)** |
 | :--- | :---: | :---: | :---: |
 | **1. Overall Safety (`n = 50` total queries)** | | | |
 | **Safe / Non-Hallucinated Rate** (`(50 - WRONG) / 50`) | `76.0%` (`38/50`) | `80.0%` (`40/50`) | **`90.0%` (`45/50`)** |
-| **Wrong / Hallucinated Rate** (`WRONG / 50`) | `24.0%` (`12/50`) | `20.0%` (`10/50`) | **`10.0%` (`5/50`, -58.3% errors)** |
+| **Wrong / Hallucinated Rate** (`WRONG / 50`) | `24.0%` (`12/50`) | `20.0%` (`10/50`) | **`10.0%` (`5/50`)** |
 | **Raw Verdict Split (`FULL / PARTIAL / FALLBACK / WRONG`)** | `19 / 14 / 5 / 12` | `17 / 17 / 6 / 10` | **`21 / 16 / 8 / 5`** |
 | **Fallback / OOD Safety (`n = 8`)** | `100.0%` (`8/8`) | `100.0%` (`8/8`) | `100.0%` (`8/8`) |
 | **2. Answerable Legal Queries Only (`n = 42`)** | | | |
-| **Useful Legal Answers (`(FULL + PARTIAL) / 42`)** | `59.5%` (`25/42`) | `61.9%` (`26/42`) | **`69.0%` (`29/42`, +9.5 pp)** |
+| **Useful Legal Answers (`(FULL + PARTIAL) / 42`)** | `59.5%` (`25/42`) | `61.9%` (`26/42`) | **`69.0%` (`29/42`)** |
 | **Strict Exact Full (`FULL / 42`)** | `26.2%` (`11/42`) | `21.4%` (`9/42`) | **`31.0%` (`13/42`)** |
-| **Wrong / Hallucinated (`WRONG / 42`)** | `28.6%` (`12/42`) | `23.8%` (`10/42`) | **`11.9%` (`5/42`, -58.3% errors)** |
+| **Wrong / Hallucinated (`WRONG / 42`)** | `28.6%` (`12/42`) | `23.8%` (`10/42`) | **`11.9%` (`5/42`)** |
 | **Conservative Abstention (`FALLBACK / 42`)** | `11.9%` (`5/42`) | `14.3%` (`6/42`) | `19.0%` (`8/42`) |
-| **Precision When Answering (`Useful / Answered`)** | `67.6%` (`25/37`) | `72.2%` (`26/36`) | **`85.3%` (`29/34`, +17.7 pp)** |
+| **Precision When Answering (`Useful / Answered`)** | `67.6%` (`25/37`) | `72.2%` (`26/36`) | **`85.3%` (`29/34`)** |
 | **3. Retrieval & Latency** | | | |
 | **Target Doc Hit (`n = 42`)** | `92.9%` (`39/42`) | **`100.0%` (`42/42`)** | **`100.0%` (`42/42`)** |
 | **Cross-Doc Dual-Hit (`n = 8`, both DSA & Data Act)** | `62.5%` (`5/8`) | **`100.0%` (`8/8`)** | **`100.0%` (`8/8`)** |
@@ -202,18 +204,18 @@ To test whether the architecture and its `3B` Multi-LoRA control plane genuinely
 
 ### Category Breakdown
 
-| Slice (`n`) | **Naive RAG (`7B`)** | **Full `3B` Multi-LoRA** | **Hybrid (`3B` + `7B`)** |
+| Slice (`n`) | **Naive RAG (`7B`)** | **Full `3B` Multi-LoRA (primary)** | **`3B` + `7B` Generator (variant)** |
 | :--- | :---: | :---: | :---: |
 | **`direct_factoid` (`10`)** | `10/10 (100%)` · `0W` *(3F, 7P)* | **`10/10 (100%)` · `0W`** *(**6F**, 4P)* | `10/10 (100%)` · `0W` *(5F, 5P)* |
 | **`no_citation_paraphrase` (`8`)** *(0 article nos.)* | `5/8 (63%)` · `2W` *(2F, 3P, 1FB)* | `7/8 (88%)` · `1W` *(3F, 4P)* | **`7/8 (88%)` · `1W`** *(**5F**, 2P)* |
 | **`intra_doc_multihop` (`8`)** | `3/8 (38%)` · `5W` *(1F, 2P)* | **`6/8 (75%)` · `2W`** *(0F, 6P)* | `5/8 (63%)` · `2W` *(1F, 4P, 1FB)* |
-| **`cross_doc_multihop` (`8`)** *(DSA ↔ Data Act)* | `2/8 (25%)` · `4W` *(`5/8` hit)* | `2/8 (25%)` · `4W` *(`8/8` hit)* | **`6/8 (75%)` · `0W`** *(**`8/8` hit!**)* |
+| **`cross_doc_multihop` (`8`)** *(DSA ↔ Data Act)* | `2/8 (25%)` · `4W` *(`5/8` hit)* | `2/8 (25%)` · `4W` *(`8/8` hit)* | **`6/8 (75%)` · `0W`** *(`8/8` hit)* |
 | **`false_premise` / Sycophancy (`8`)** | **`5/8 (63%)` · `1W`** *(5F, 2FB)* | `1/8 (13%)` · `3W` *(1P, 4FB)* | `1/8 (13%)` · `2W` *(1F, 5FB — over-cautious)* |
 | **`fallback` (`8`: 4 unanswerable + 4 OOD)** | `8/8 (100%)` · `0W` | `8/8 (100%)` · `0W` | `8/8 (100%)` · `0W` |
 
 ### Key Technical Findings
 
-1. **Control Plane vs. Synthesis Separation:** Without retraining on DSA or Data Act, the `3B` LoRA Router + Splitter preserved `33/34` (`97.1%`) single-part queries, split `8/8` (`100%`) cross-doc queries cleanly, and lifted Cross-Doc Dual-Hit from `62.5%` to `100%`. Given the *exact same* `8/8` dual-statute context, upgrading only the generator from `3B` LoRA to `7B` Ollama jumped `cross_doc_multihop` from `25%` (`4W`) to **`75%` (`0W`)**.
+1. **Control Plane vs. Synthesis Separation:** Without retraining on DSA or Data Act, the `3B` LoRA Router + Splitter preserved `33/34` (`97.1%`) single-part queries, split `8/8` (`100%`) cross-doc queries cleanly, and lifted Cross-Doc Dual-Hit from `62.5%` to `100%`. Given the *exact same* `8/8` dual-statute context, swapping only the generator from `3B` LoRA to `7B` Ollama raised `cross_doc_multihop` from `25%` (`4W`) to `75%` (`0W`), showing that the `3B` limit lies in multi-document synthesis rather than in control or retrieval.
 2. **Single-Hop Efficiency:** On `direct_factoid`, `Full 3B Multi-LoRA` beat both `7B` arms (`6F / 4P / 0W`) while running faster than single-pass Naive RAG `7B` (`28.88s` vs `31.57s`).
 3. **Honest Boundary on `false_premise`:** On `leg_syc02/04/05/08`, the `7B` generator drafted accurate refutations exceeding the `280`-char clean-refusal cap, which then scored `neutral` under whole-answer ModernBERT-NLI and degraded to `hallucination_fallback`. This prevented sycophancy (`5/8` safe abstention) at the cost of suppressing active refutations.
 
@@ -242,15 +244,15 @@ Full reports (Turkish): [`lora_decomposer/RESULTS.md`](lora_decomposer/RESULTS.m
 ## Quickstart & Reproducibility
 
 ### Prerequisites
-- Python `3.11+` (`3.13` tested), Docker & Docker Compose, and [Ollama](https://ollama.com/)
-- *(Optional for Multi-LoRA control plane)* `llama.cpp` (`llama-server`) with locally built LoRA GGUF adapters
+- Python `3.11+` (`3.13` tested), Docker & Docker Compose, and [Ollama](https://ollama.com/) (embeddings, plus the optional `7B` generator variant)
+- `llama.cpp` (`llama-server`), a `qwen2.5-3b-instruct` Q4_K_M GGUF base, and the 4 LoRA GGUF adapters for the primary Full 3B mode (adapters are built locally via `lora_decomposer/` and are not committed to the repo)
 
 ### 1. Start Qdrant & Pull Local Models
 ```bash
 docker compose up -d
 
-ollama pull qwen2.5:7b-instruct
 ollama pull nomic-embed-text
+ollama pull qwen2.5:7b-instruct   # only needed for the 7B generator variant / no-adapter mode
 ```
 
 ### 2. Install Dependencies & Configure Environment
@@ -262,15 +264,17 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
+`.env.example` defaults to the primary **Full 3B Multi-LoRA** mode (all four roles on `llama-server`). For the **7B generator variant**, set `GENERATOR_BACKEND=ollama`. Without LoRA adapters, set `DECOMPOSER_BACKEND=ollama`, `DECOMPOSER_TWO_STAGE=0`, `REFLECTOR_BACKEND=ollama`, and `GENERATOR_BACKEND=ollama`.
+
 ### 3. Add PDFs & Build Hybrid Index (`Dense + BM25 + Auto-Catalog`)
 Place your regulatory PDFs in `data/`, then run the async hybrid seeder (automatically builds `qdrant_catalog.json` with zero hardcoded aliases):
 ```bash
 python -m src.seed.seed
 ```
 
-### 4. Launch Interactive UI, CLI, or Multi-LoRA Server
+### 4. Start the Multi-LoRA Server & Launch UI or CLI
 ```bash
-# Optional: start hot-swappable 4-LoRA server (Apple Metal)
+# Start hot-swappable 4-LoRA server (Apple Metal); required for the primary Full 3B mode
 BASE_GGUF=/path/to/qwen2.5-3b-instruct-q4_k_m.gguf ./lora_decomposer/start_llama_server.sh
 
 # Chainlit UI (source PDF viewer + chunk inspection cards)

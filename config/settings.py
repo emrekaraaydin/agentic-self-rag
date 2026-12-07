@@ -26,11 +26,12 @@ LLM_TEMPERATURE: Final[float] = float(os.getenv("LLM_TEMPERATURE", "0.0"))
 DECOMPOSER_MODEL: Final[str] = os.getenv("DECOMPOSER_MODEL", LLM_MODEL)
 DECOMPOSER_NUM_CTX: Final[int] = int(os.getenv("DECOMPOSER_NUM_CTX", str(LLM_NUM_CTX)))
 
-# Optional llama-server Multi-LoRA backend for Router (id=0), Splitter (id=1), Reflector (id=2), Generator (id=3)
-DECOMPOSER_BACKEND: Final[str] = os.getenv("DECOMPOSER_BACKEND", "ollama").strip().lower()
-DECOMPOSER_TWO_STAGE: Final[bool] = os.getenv("DECOMPOSER_TWO_STAGE", "0").strip().lower() not in {"0", "false", "no"}
-REFLECTOR_BACKEND: Final[str] = os.getenv("REFLECTOR_BACKEND", "ollama").strip().lower()
-GENERATOR_BACKEND: Final[str] = os.getenv("GENERATOR_BACKEND", "ollama").strip().lower()
+# Primary mode: llama-server Multi-LoRA backend for Router (id=0), Splitter (id=1), Reflector (id=2), Generator (id=3).
+# Set GENERATOR_BACKEND=ollama for the 7B generator variant, or set all backends to "ollama" to run without LoRA adapters.
+DECOMPOSER_BACKEND: Final[str] = os.getenv("DECOMPOSER_BACKEND", "llama_server").strip().lower()
+DECOMPOSER_TWO_STAGE: Final[bool] = os.getenv("DECOMPOSER_TWO_STAGE", "1").strip().lower() not in {"0", "false", "no"}
+REFLECTOR_BACKEND: Final[str] = os.getenv("REFLECTOR_BACKEND", "llama_server").strip().lower()
+GENERATOR_BACKEND: Final[str] = os.getenv("GENERATOR_BACKEND", "llama_server").strip().lower()
 LLAMA_SERVER_URL: Final[str] = os.getenv("LLAMA_SERVER_URL", "http://127.0.0.1:8081")
 LLAMA_SERVER_MODEL: Final[str] = os.getenv("LLAMA_SERVER_MODEL", "qwen2.5-3b")
 DECOMPOSER_ROUTER_LORA_ID: Final[int] = int(os.getenv("DECOMPOSER_ROUTER_LORA_ID", "0"))
